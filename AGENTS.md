@@ -29,7 +29,7 @@ The project focuses on PGN/FEN processing, Chess960 start positions, ECO/opening
 - `cmd/ct/pgnmk`: interactive PGN creation with tags, clocks, results, and opening metadata.
 - `cmd/ct/repmk`: repertoire generation from Lichess Explorer data/existing PGNs/optional engine-selected moves.
 - `cmd/ct/repvld`: repertoire validation for transpositions, gaps, and optional engine scoring.
-- `cmd/ct/splunk`: Lichess-backed search for players who reached specified FEN/color positions.
+- `cmd/ct/splunk`: site-selected search: Lichess players by FEN/color and Chess.com players by public-club membership.
 - `eco/`: ECO/opening TSV inputs, generation script, and embedded `eco/all_fen.tsv`.
 - `assets/` and `cmd/ct/repmk/tests/`: test fixtures.
 
@@ -101,6 +101,7 @@ When reporting test results, mention skipped or failed tests caused by missing `
   - `--pgn <file-or-lichess-url> --move <n> --turn <white|black>`
 - Commands that accept PGN inputs generally use `chesstools.OpenPgn`, so they may accept local files or Lichess game/study URLs.
 - `ct pgn2fen` reads PGN from stdin when no PGN files are provided.
+- `ct splunk` requires `--site lichess.org` or `--site chess.com`. `--playerlist` and `--playerlist-file` are mutually exclusive. FEN/color and opponent filtering currently apply to Lichess; Chess.com currently supports filtering a supplied player list by a `--club` slug using 16 concurrent workers.
 - `ct eval` maintains local cache files under the user's config directory by default, typically `~/.config/chesstools/cache` on Linux.
 - `ct repmk` writes the requested output file after removing any existing file of the same name.
 - `ct upgrade` contacts GitHub releases and, for Homebrew builds, runs Homebrew commands.

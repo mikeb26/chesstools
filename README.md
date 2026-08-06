@@ -92,7 +92,7 @@ Use `ct help <command>` or `ct <command> --help` for command-specific options.
 | `ct pgnmk` | Interactively creates PGN files with tags, clocks, results, ECO, and opening names. |
 | `ct repmk` | Builds opening repertoire PGNs using Lichess Explorer data, optional existing repertoire input, and optional engine move selection. |
 | `ct repvld` | Validates repertoire consistency across transpositions and reports gaps; can optionally compare repertoire moves to Stockfish. |
-| `ct splunk` | Finds players who reached specified FEN/color combinations and prints sample Lichess games. |
+| `ct splunk` | Searches Lichess players by FEN/color or Chess.com players by club membership. |
 | `ct upgrade` | Upgrades the installed `ct` binary to the latest GitHub release, or uses Homebrew for Homebrew installs. |
 | `ct version` | Prints the embedded `ct` version. |
 
@@ -133,6 +133,24 @@ cat positions.txt | ct eval --fenfile - --cacheonly
 ```
 
 Evaluation results are cached under the user's config directory by default, typically `~/.config/chesstools/cache` on Linux. `ct eval` can also read Lichess cloud evaluations unless `--nocloudcache` is set.
+
+### Search players
+
+`ct splunk` requires a target site: `--site lichess.org` or `--site chess.com`.
+
+```sh
+# Search Lichess players who reached a position as White
+ct splunk --site lichess.org --fencolorlist "<fen>:white"
+
+# Restrict a Lichess search to named players (inline or one player per line in a file)
+ct splunk --site lichess.org --fencolorlist "<fen>:black" --playerlist alice,bob
+ct splunk --site lichess.org --fencolorlist "<fen>:black" --playerlist-file players.txt
+
+# Print the players from a list that belong to a Chess.com club
+ct splunk --site chess.com --club example-club --playerlist-file players.txt
+```
+
+`--playerlist` and `--playerlist-file` are mutually exclusive. `--fencolorlist` and `--opponent` currently apply only to Lichess; `--club` currently applies only to Chess.com.
 
 ### Work with repertoires
 
