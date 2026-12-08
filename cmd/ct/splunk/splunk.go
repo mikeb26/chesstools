@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/corentings/chess/v2"
+	"github.com/mikeb26/chesstools/internal/chesscom"
 )
 
 type SplunkOpts struct {
@@ -142,7 +143,7 @@ func parseArgs(args []string, opts *SplunkOpts) error {
 			return fmt.Errorf("--playerlist or --playerlist-file is required with --site %s", ChessComSite)
 		}
 		for _, player := range opts.playerList {
-			if err := validateChessComUsername(player); err != nil {
+			if err := chesscom.ValidateUsername(player); err != nil {
 				return err
 			}
 		}

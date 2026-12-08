@@ -3,10 +3,8 @@ package splunk
 import (
 	"bufio"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -15,14 +13,11 @@ import (
 	"time"
 
 	"github.com/mikeb26/chesstools"
+	"github.com/mikeb26/chesstools/internal/chesscom"
 	"golang.org/x/sync/errgroup"
 )
 
-const (
-	chessComAPIBaseURL     = "https://api.chess.com/pub"
-	chessComRequestTimeout = 15 * time.Second
-	chessComMaxRetries     = 3
-)
+const chessComRequestTimeout = 15 * time.Second
 
 type playerClubsResponse struct {
 	Clubs []club `json:"clubs"`
@@ -111,18 +106,6 @@ func readPlayerList(path string) ([]string, error) {
 	return players, nil
 }
 
-func validateChessComUsername(username string) error {
-	if len(username) > 50 {
-		return fmt.Errorf("username %q is longer than 50 characters", username)
-	}
-	for _, char := range username {
-		if !(char >= 'a' && char <= 'z') && !(char >= 'A' && char <= 'Z') && !(char >= '0' && char <= '9') && char != '-' && char != '_' {
-			return fmt.Errorf("username %q contains an unsupported character", username)
-		}
-	}
-	return nil
-}
-
 func normalizeChessComClub(input string) (string, error) {
 	value := strings.TrimSpace(input)
 	if value == "" {
@@ -183,9 +166,9 @@ func findChessComMembers(ctx context.Context, client *http.Client, usernames []s
 }
 
 func isChessComClubMember(ctx context.Context, client *http.Client, username, target string) (bool, error) {
-	endpoint := chessComAPIBaseURL + "/player/" + url.PathEscape(username) + "/clubs"
+	endpoint := chesscom.BaseURL + "/player/" + url.PathEscape(username) + "/clubs"
 	var payload playerClubsResponse
-	if err := getChessComJSON(ctx, client, endpoint, &payload); err != nil {
+	if err := chesscom.GetJSON(ctx, client, endpoint, chesstools.UserAgent, &payload); err != nil {
 		return false, err
 	}
 	for _, club := range payload.Clubs {
@@ -194,49 +177,4 @@ func isChessComClubMember(ctx context.Context, client *http.Client, username, ta
 		}
 	}
 	return false, nil
-}
-
-func getChessComJSON(ctx context.Context, client *http.Client, endpoint string, destination any) error {
-	var lastErr error
-	for attempt := 0; attempt < chessComMaxRetries; attempt++ {
-		request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-		if err != nil {
-			return err
-		}
-		request.Header.Set("User-Agent", chesstools.UserAgent)
-		request.Header.Set("Accept", "application/json")
-
-		response, err := client.Do(request)
-		if err != nil {
-			lastErr = err
-		} else {
-			err = decodeChessComResponse(response, destination)
-			response.Body.Close()
-			if err == nil {
-				return nil
-			}
-			lastErr = err
-			if response.StatusCode < 500 && response.StatusCode != http.StatusTooManyRequests {
-				return err
-			}
-		}
-		if attempt < chessComMaxRetries-1 {
-			time.Sleep(time.Duration(attempt+1) * time.Second)
-		}
-	}
-	return lastErr
-}
-
-func decodeChessComResponse(response *http.Response, destination any) error {
-	if response.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
-		if response.StatusCode == http.StatusNotFound {
-			return fmt.Errorf("Chess.com user was not found")
-		}
-		return fmt.Errorf("Chess.com API returned %s: %s", response.Status, strings.TrimSpace(string(body)))
-	}
-	if err := json.NewDecoder(response.Body).Decode(destination); err != nil {
-		return fmt.Errorf("decode Chess.com API response: %w", err)
-	}
-	return nil
 }
