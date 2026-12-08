@@ -96,25 +96,27 @@ func NewRepValidator(optsIn *RepValidatorOpts, pgns []string) *RepValidator {
  */
 
 func Main(args []string) {
-	opts := RepValidatorOpts{}
-	pgnList, err := parseArgs(args, &opts)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Failed to parse arguments: %v\n", err)
-		return
+	var opts RepValidatorOpts
+	if err := run(args, &opts); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 	}
+}
 
-	rv := NewRepValidator(&opts, pgnList)
+func run(args []string, opts *RepValidatorOpts) error {
+	pgnList, err := parseArgs(args, opts)
+	if err != nil {
+		return fmt.Errorf("Failed to parse arguments: %w", err)
+	}
+	rv := NewRepValidator(opts, pgnList)
 	err = rv.Load()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Failed to initialize validator: %v\n", err)
-		return
-	}
-
-	rv.printStatsAndConflicts()
 	if rv.evalCtx != nil {
-		rv.evalCtx.Close()
-		rv.evalCtx = nil
+		defer rv.evalCtx.Close()
 	}
+	if err != nil {
+		return fmt.Errorf("Failed to initialize validator: %w", err)
+	}
+	rv.printStatsAndConflicts()
+	return nil
 }
 
 func parseArgs(args []string, opts *RepValidatorOpts) ([]string, error) {

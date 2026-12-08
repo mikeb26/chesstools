@@ -157,7 +157,7 @@ func mainWork(opts *RepBldOpts) {
 		}
 	}
 
-	var openingGame *chesstools.OpeningGame
+	openingGame := chesstools.NewOpeningGame().WithThreshold(opts.threshold)
 	if opts.startMoves != "" {
 		startMovesReader := strings.NewReader(opts.startMoves)
 		var pgnReader func(*chess.Game)
@@ -167,27 +167,12 @@ func mainWork(opts *RepBldOpts) {
 				err)
 			os.Exit(1)
 		}
-		startGame := chess.NewGame(pgnReader)
-		openingGame =
-			chesstools.NewOpeningGame().WithGame(startGame).WithThreshold(opts.threshold)
-		if opts.opponent != "" {
-			openingGame = openingGame.WithOpponent(opts.opponent, opts.color.Other()).WithFullRatingRange(true)
-		}
-		openingGame = openingGame.WithTopReplies(true).WithEval(
-			opts.color == startGame.Position().Turn(), opts.noCloudCache)
-	} else {
-		openingGame = chesstools.NewOpeningGame().WithThreshold(opts.threshold)
-		if opts.opponent != "" {
-			openingGame = openingGame.WithOpponent(opts.opponent, opts.color.Other()).WithFullRatingRange(true)
-		}
-		openingGame = openingGame.WithTopReplies(true).WithEval(
-			opts.color == chess.White, opts.noCloudCache)
+		openingGame.WithGame(chess.NewGame(pgnReader))
 	}
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Failed to init: %v\n", err)
-		os.Exit(1)
-		return
+	if opts.opponent != "" {
+		openingGame.WithOpponent(opts.opponent, opts.color.Other()).WithFullRatingRange(true)
 	}
+	openingGame.WithTopReplies(true).WithEval(openingGame.Turn() == opts.color, opts.noCloudCache)
 	_, err = buildRep(opts, openingGame, 1.0, outFile, 0)
 
 	dag.emit(outFile)
