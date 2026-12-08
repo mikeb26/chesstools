@@ -16,13 +16,14 @@ import (
 	"time"
 
 	"github.com/corentings/chess/v2"
+	"github.com/mikeb26/chesstools/internal/lichess"
 )
 
 const (
 	LichessDbBaseUrl = "https://explorer.lichess.ovh/lichess"
 	PlayerDbBaseUrl  = "https://explorer.lichess.ovh/player"
 
-	LichessTokenEnv = "LICHESS_TOKEN"
+	LichessTokenEnv = lichess.TokenEnv
 )
 
 func lichessBearerToken() string {
