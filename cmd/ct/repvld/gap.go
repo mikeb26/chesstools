@@ -1,10 +1,12 @@
 package repvld
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/corentings/chess/v2"
 	"github.com/mikeb26/chesstools"
+	"github.com/mikeb26/chesstools/sites"
 )
 
 type gapVisit struct {
@@ -62,6 +64,9 @@ func (rv *RepValidator) buildRep(openingGame *chesstools.OpeningGame, totalPct f
 
 func (rv *RepValidator) checkForGaps() error {
 	openingGame := chesstools.NewOpeningGame().WithThreshold(rv.opts.gapThreshold)
+	if _, err := sites.Use(context.Background(), openingGame, rv.opts.site, rv.opts.opponent, rv.opts.color.Other()); err != nil {
+		return err
+	}
 
 	return rv.buildRep(openingGame, 1.0, rv.opts.gapSkip, make(map[gapVisit]bool))
 }

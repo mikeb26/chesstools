@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/mikeb26/chesstools/cmd/ct/repmk"
+	"github.com/mikeb26/chesstools/cmd/ct/repvld"
 )
 
 type repertoireTransport func(*http.Request) (*http.Response, error)
@@ -81,5 +82,40 @@ func TestRepmkOffersLichessMovesAgainstChessComOpponent(t *testing.T) {
 	}
 	if lookups != 2 {
 		t.Errorf("got %d population lookups, want one per build", lookups)
+	}
+}
+
+func TestRepvldFollowsOnlyOpponentReplies(t *testing.T) {
+	for _, tc := range []struct{ color, moves, gap string }{
+		{"black", "1. d4 f5", "1. e4"},
+		{"black", "1. e4 c6", ""},
+		{"white", "1. d4", "1. d4 f5"},
+		{"white", "1. d4 f5 2. c4", ""},
+	} {
+		t.Run(tc.color+"/"+tc.moves, func(t *testing.T) {
+			mockRepertoireAPIs(t, nil)
+			pgn := filepath.Join(t.TempDir(), "book.pgn")
+			if err := os.WriteFile(pgn, []byte("[Result \"*\"]\n\n"+tc.moves+" *\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			output, err := os.CreateTemp(t.TempDir(), "report")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer output.Close()
+			original := os.Stdout
+			os.Stdout = output
+			defer func() { os.Stdout = original }()
+			repvld.Main([]string{"--site", "chess.com", "--opponent", "tester", "--gapthreshold", "0.06", "--color", tc.color, pgn})
+			data, err := os.ReadFile(output.Name())
+			if err != nil {
+				t.Fatal(err)
+			}
+			report := string(data)
+			if !strings.Contains(report, "Loaded 1 games") || strings.Contains(report, "gap:") != (tc.gap != "") ||
+				(tc.gap != "" && !strings.Contains(report, "gap:"+tc.gap)) {
+				t.Errorf("expected gap %q, got:\n%s", tc.gap, report)
+			}
+		})
 	}
 }

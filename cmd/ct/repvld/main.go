@@ -21,6 +21,8 @@ import (
 
 type RepValidatorOpts struct {
 	color               chess.Color
+	site                string
+	opponent            string
 	scoreDepth          int
 	scoreTime           uint
 	gapThreshold        float64
@@ -125,6 +127,8 @@ func parseArgs(args []string, opts *RepValidatorOpts) ([]string, error) {
 	var colorFlag string
 
 	f.StringVar(&colorFlag, "color", "", "<white|black> (repertoire color)")
+	f.StringVar(&opts.site, "site", "", "site for opponent replies (lichess.org by default, or chess.com)")
+	f.StringVar(&opts.opponent, "opponent", "", "opponent username or Chess.com member URL")
 	f.StringVar(&opts.scoreExceptionsFile, "exceptions", "", "file with score exceptions")
 	f.IntVar(&opts.scoreDepth, "depth", 0, "<evalDepthInPliesPerMove>")
 	f.UintVar(&opts.scoreTime, "time", 0, "<evalTimePerMove>")
