@@ -9,12 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
-	"io"
 	"io/ioutil"
 	"log"
 	"math"
-	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,6 +24,7 @@ import (
 
 	"github.com/corentings/chess/v2"
 	"github.com/corentings/chess/v2/uci"
+	"github.com/mikeb26/chesstools/internal/lichess"
 )
 
 const (
@@ -416,19 +414,8 @@ func (evalCtx *EvalCtx) loadResultFromLocalCache(
 	return &er, nil
 }
 
-type CloudPV struct {
-	CP    int    `json:"cp"`
-	Mate  int    `json:"mate"`
-	Moves string `json:"moves"`
-}
-
-type CloudEvalResp struct {
-	Error  string    `json:"error"`
-	Fen    string    `json:"fen"`
-	KNodes int       `json:"knodes"`
-	Depth  int       `json:"depth"`
-	PVs    []CloudPV `json:"pvs"`
-}
+type CloudPV = lichess.CloudPV
+type CloudEvalResp = lichess.CloudEvalResp
 
 /* @todo consider also checking chessdb evals.
  *
@@ -442,7 +429,6 @@ func (evalCtx *EvalCtx) loadResultFromCloudCache(
 	if evalCtx.cloudCache == false {
 		return nil, ErrCacheMiss
 	}
-	const BaseUrl = "https://lichess.org/api/cloud-eval"
 
 	fen := evalCtx.position.XFENString()
 	var err error
@@ -450,87 +436,22 @@ func (evalCtx *EvalCtx) loadResultFromCloudCache(
 	if err != nil {
 		return nil, err
 	}
-	position := url.QueryEscape(fen)
-	queryParams := fmt.Sprintf("?fen=%v&multiPv=1&variant=standard", position)
-	requestURL, err := url.Parse(BaseUrl + queryParams)
+	cloudResp, err := lichess.CloudEval(fen, UserAgent)
 	if err != nil {
-		return nil, fmt.Errorf("eval: failed to parse url:%w", err)
+		return nil, err
 	}
-
-	var resp *http.Response
-	retryCount := 0
-
-	for {
-		req, err := http.NewRequest("GET", requestURL.String(), nil)
-		if err != nil {
-			return nil, fmt.Errorf("eval: failed to create request:%w", err)
-		}
-		req.Header.Set("Accept", "application/json")
-		req.Header.Set("User-Agent", UserAgent)
-
-		client := &http.Client{}
-		resp, err = client.Do(req)
-		if err != nil {
-			return nil, fmt.Errorf("eval: GET %v failed: %w",
-				requestURL.String(), err)
-		}
-		if resp.StatusCode == 429 {
-			// https://lichess.org/page/api-tips says wait a minute
-			fmt.Fprintf(os.Stderr, "eval: 429 recv; sleeping 1min retry:%v...",
-				retryCount)
-			retryCount++
-
-			io.Copy(ioutil.Discard, resp.Body)
-			resp.Body.Close()
-			client = nil
-			resp = nil
-			req = nil
-
-			time.Sleep(1 * time.Minute)
-			continue
-		}
-
-		defer resp.Body.Close()
-		break
-	}
-
-	body, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("eval: failed to read http response: %w", err)
-	}
-
-	var cloudResp CloudEvalResp
-	err = json.Unmarshal(body, &cloudResp)
-	if err != nil {
-		return nil, fmt.Errorf("eval: failed to unmarshel json response.\n\terr:%w\n\tcode:%v\n\tbody:%v", err, resp.StatusCode, string(body))
-	}
-
-	if cloudResp.Error != "" {
-		if cloudResp.Error == "Not found" {
-			return nil, ErrCacheMiss
-		} // else
-		return nil, fmt.Errorf("eval: cloud fetch error: %v", cloudResp.Error)
+	if cloudResp == nil {
+		return nil, ErrCacheMiss
 	}
 
 	var evalResult EvalResult
-	evalResult.CP = cloudResp.PVs[0].CP
-	evalResult.Mate = cloudResp.PVs[0].Mate
+	evalResult.CP, evalResult.Mate, evalResult.BestMove = lichess.MainLine(cloudResp, evalCtx.position)
 
 	// WDL unavailable from cloud cache
 	evalResult.WinPct = 0.0
 	evalResult.DrawPct = 0.0
 	evalResult.LossPct = 0.0
 
-	moveList := strings.Split(cloudResp.PVs[0].Moves, " ")
-	uciNotation := chess.UCINotation{}
-	bestMove, err := uciNotation.Decode(evalCtx.position, moveList[0])
-	if err != nil {
-		log.Fatalf("BUG: could not decode uci str %v: %v",
-			moveList[0], err)
-	}
-
-	algNotation := chess.AlgebraicNotation{}
-	evalResult.BestMove = algNotation.Encode(evalCtx.position, bestMove)
 	evalResult.Depth = cloudResp.Depth
 	evalResult.EngVersion = UnknownEngVer // not in response
 	evalResult.KNPS = fmt.Sprintf("%v (cloud cache)", cloudResp.KNodes)
