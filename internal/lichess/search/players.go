@@ -2,7 +2,7 @@
  * such as having a game with a specific FEN or belonging to a club
  */
 
-package splunk
+package search
 
 import (
 	"context"
@@ -18,10 +18,38 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-func lichessMainWork(opts *SplunkOpts) ([]string, error) {
+const (
+	MaxGames = 100
+	/* https://lichess.org/api#tag/Opening-Explorer/operation/openingExplorerMaster
+	 * states recentGames is limited to 4
+	 */
+	MinGames = 4
+)
+
+var ErrTooManyGames = errors.New("too many games from this position")
+var ErrNoGames = errors.New("no games from this position")
+
+func encodeKey(fen string, color string) string {
+	return fmt.Sprintf("%s:%s", fen, color)
+}
+
+func decodeKey(key string) (string, chess.Color) {
+	parts := strings.Split(key, ":")
+
+	var c chess.Color
+	if strings.ToLower(parts[1]) == "white" {
+		c = chess.White
+	} else {
+		c = chess.Black
+	}
+
+	return parts[0], c
+}
+
+func Players(fenColorList string, requested []string, opponent, team string, workers int) ([]string, error) {
 	playerList := make([]string, 0)
-	if opts.club != "" {
-		club, err := lichess.NormalizeClub(opts.club)
+	if team != "" {
+		club, err := lichess.NormalizeClub(team)
 		if err != nil {
 			return playerList, fmt.Errorf("invalid --club value: %w", err)
 		}
@@ -30,9 +58,9 @@ func lichessMainWork(opts *SplunkOpts) ([]string, error) {
 		if err != nil {
 			return playerList, err
 		}
-		playerList = intersectPlayers(opts.playerList, clubPlayers)
+		playerList = intersectPlayers(requested, clubPlayers)
 	} else {
-		playerList = opts.playerList
+		playerList = requested
 	}
 
 	fenColor2InfosMap := make(map[string][]chesstools.GameInfo)
@@ -50,12 +78,12 @@ func lichessMainWork(opts *SplunkOpts) ([]string, error) {
 	// the initial position and the position after 1. e4.
 
 	// 1st pass
-	if opts.fenColorList != "" {
-		for _, fenAndColor := range strings.Split(opts.fenColorList, ",") {
+	if fenColorList != "" {
+		for _, fenAndColor := range strings.Split(fenColorList, ",") {
 			fenAndColorParts := strings.Split(fenAndColor, ":")
 			if len(fenAndColorParts) != 2 {
 				return playerList, fmt.Errorf("Could not parse position&color %v within %v",
-					fenAndColor, opts.fenColorList)
+					fenAndColor, fenColorList)
 			}
 			fen := fenAndColorParts[0]
 			color := fenAndColorParts[1]
@@ -77,7 +105,7 @@ func lichessMainWork(opts *SplunkOpts) ([]string, error) {
 	for key, gameInfos := range fenColor2InfosMap {
 		fen, color := decodeKey(key)
 		if gameInfos == nil {
-			gameInfos, err := getFENGameInfosByPlayers(fen, color, playerList)
+			gameInfos, err := getFENGameInfosByPlayers(fen, color, playerList, workers)
 			if err != nil {
 				return playerList, err
 			}
@@ -89,7 +117,7 @@ func lichessMainWork(opts *SplunkOpts) ([]string, error) {
 
 	// check against opponent if specified
 	var err error
-	playerList, err = trimByOpponent(playerList, opts.opponent)
+	playerList, err = trimByOpponent(playerList, opponent)
 	if err != nil {
 		return playerList, err
 	}
@@ -112,7 +140,7 @@ func lichessMainWork(opts *SplunkOpts) ([]string, error) {
 			gameCount++
 			fmt.Printf("  Game%v:\n", gameCount)
 			fmt.Printf("    Date: %v\n", gi.Month)
-			fmt.Printf("    Url: %v\n", fmt.Sprintf("%v/%v", LichessBaseUrl, gi.Id))
+			fmt.Printf("    Url: %v\n", fmt.Sprintf("%v/%v", lichess.BaseURL, gi.Id))
 			fmt.Printf("    Mode: %v\n", gi.Mode)
 			fmt.Printf("    Speed: %v\n", gi.Speed)
 			fmt.Printf("    Winner: %v\n", gi.Winner)
@@ -247,13 +275,13 @@ func computePlayerList(initPlayerList []string,
 }
 
 func getFENGameInfosByPlayers(fen string,
-	color chess.Color, playerList []string) ([]chesstools.GameInfo, error) {
+	color chess.Color, playerList []string, workers int) ([]chesstools.GameInfo, error) {
 
 	numPlayers := len(playerList)
 
 	gameInfosByPlayer := make([][]chesstools.GameInfo, numPlayers)
 	var group errgroup.Group
-	group.SetLimit(splunkWorkers)
+	group.SetLimit(workers)
 	for idx, player := range playerList {
 		fmt.Fprintf(os.Stderr, "\nChecking whether player %v has had FEN '%v' as %v (%v of %v)...",
 			player, fen, color, idx+1, numPlayers)

@@ -7,7 +7,8 @@ import (
 	"strings"
 )
 
-const BaseURL = "https://lichess.org"
+const Site = "lichess.org"
+const BaseURL = "https://" + Site
 
 func OpenPGN(url string) (io.ReadCloser, error) {
 	// e.g. https://lichess.org/1mIMQ8xz for a game

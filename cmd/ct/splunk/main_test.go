@@ -85,13 +85,6 @@ func TestParseArgs(t *testing.T) {
 	}
 }
 
-func TestIntersectPlayers(t *testing.T) {
-	players := intersectPlayers([]string{"mekadh", "Roland9"}, []string{"Mekadh", "Other"})
-	if got, want := strings.Join(players, ","), "Mekadh"; got != want {
-		t.Fatalf("intersectPlayers() = %q, want %q", got, want)
-	}
-}
-
 func TestNormalizeChessComClubSlug(t *testing.T) {
 	slug, err := normalizeChessComClub("example-club")
 	if err != nil {

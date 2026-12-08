@@ -5,14 +5,14 @@
 package splunk
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"strings"
 
-	"github.com/corentings/chess/v2"
 	"github.com/mikeb26/chesstools/internal/chesscom"
+	"github.com/mikeb26/chesstools/internal/lichess"
+	"github.com/mikeb26/chesstools/internal/lichess/search"
 )
 
 type SplunkOpts struct {
@@ -24,36 +24,16 @@ type SplunkOpts struct {
 }
 
 const (
-	MaxGames = 100
-	/* https://lichess.org/api#tag/Opening-Explorer/operation/openingExplorerMaster
-	 * states recentGames is limited to 4
-	 */
-	MinGames       = 4
-	LichessBaseUrl = "https://lichess.org"
-	LichessSite    = "lichess.org"
+	MaxGames       = search.MaxGames
+	MinGames       = search.MinGames
+	LichessBaseUrl = lichess.BaseURL
+	LichessSite    = lichess.Site
 	ChessComSite   = "chess.com"
 	splunkWorkers  = 16
 )
 
-var ErrTooManyGames = errors.New("too many games from this position")
-var ErrNoGames = errors.New("no games from this position")
-
-func encodeKey(fen string, color string) string {
-	return fmt.Sprintf("%s:%s", fen, color)
-}
-
-func decodeKey(key string) (string, chess.Color) {
-	parts := strings.Split(key, ":")
-
-	var c chess.Color
-	if strings.ToLower(parts[1]) == "white" {
-		c = chess.White
-	} else {
-		c = chess.Black
-	}
-
-	return parts[0], c
-}
+var ErrTooManyGames = search.ErrTooManyGames
+var ErrNoGames = search.ErrNoGames
 
 func parseArgs(args []string, opts *SplunkOpts) error {
 	f := flag.NewFlagSet("ctsplunk", flag.ContinueOnError)
@@ -172,7 +152,7 @@ func Main(args []string) {
 func mainWork(opts *SplunkOpts) ([]string, error) {
 	switch opts.site {
 	case LichessSite:
-		return lichessMainWork(opts)
+		return search.Players(opts.fenColorList, opts.playerList, opts.opponent, opts.club, splunkWorkers)
 	case ChessComSite:
 		return chessComMainWork(opts)
 	default:
