@@ -330,6 +330,22 @@ func (mv *MoveStats) Total() int {
 	return mv.BlackWins + mv.WhiteWins + mv.Draws
 }
 
+// ReplyProbability returns the cumulative probability of a reply and whether
+// it meets this opening's threshold. Only opponent moves contribute a factor.
+func (openingGame *OpeningGame) ReplyProbability(parentPct float64, move MoveStats) (float64, bool) {
+	total := openingGame.OpeningResp.Total()
+	if total == 0 {
+		return 0, false
+	}
+	pct := parentPct * Pct(move.Total(), total)
+	cutoff := openingGame.Threshold
+	// Products such as (41/50)*(3/41) can round just below an exact 6% cutoff.
+	if pct < cutoff && cutoff-pct <= cutoff*1e-14 {
+		pct = cutoff
+	}
+	return pct, pct >= cutoff
+}
+
 func Pct(numerator int, denominator int) float64 {
 	pctFloat := float64(numerator) / float64(denominator)
 	return pctFloat

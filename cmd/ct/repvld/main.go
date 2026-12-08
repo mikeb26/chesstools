@@ -126,7 +126,7 @@ func parseArgs(args []string, opts *RepValidatorOpts) ([]string, error) {
 	f.StringVar(&opts.scoreExceptionsFile, "exceptions", "", "file with score exceptions")
 	f.IntVar(&opts.scoreDepth, "depth", 0, "<evalDepthInPliesPerMove>")
 	f.UintVar(&opts.scoreTime, "time", 0, "<evalTimePerMove>")
-	f.Float64Var(&opts.gapThreshold, "gapthreshold", 0.04, "<gapThresholdPct>")
+	f.Float64Var(&opts.gapThreshold, "gapthreshold", 0.04, "minimum cumulative opponent-move probability (0.06 for 6%)")
 	f.IntVar(&opts.gapSkip, "gapskip", 0, "<gapMoveSkipCount>")
 	f.BoolVar(&opts.cacheOnly, "cacheonly", false, "only return cached evaluations")
 	f.BoolVar(&opts.staleOk, "staleok", true, "accept cached evals from older engine versions")

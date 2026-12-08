@@ -7,76 +7,61 @@ import (
 	"github.com/mikeb26/chesstools"
 )
 
-func (rv *RepValidator) selectMove(openingGame *chesstools.OpeningGame,
-	totalPct float64) (string, error) {
-
-	normalizedFen, err := chesstools.NormalizeFEN(openingGame.G.FEN())
-	if err != nil {
-		return "", fmt.Errorf("Failed to normalize FEN %v: %w",
-			openingGame.G.FEN(), err)
-	}
-
-	moveMapVal, ok := rv.moveMap[normalizedFen]
-	if !ok {
-		return "", nil
-	}
-
-	return moveMapVal.move, nil
+type gapVisit struct {
+	fen  string
+	skip int
 }
 
-func (rv *RepValidator) buildRep(openingGame *chesstools.OpeningGame,
-	color chess.Color, totalPct float64, gapSkip int,
-	stackDepth int) (bool, error) {
-
-	if openingGame.Turn() == color {
-		mv, err := rv.selectMove(openingGame, totalPct)
+func (rv *RepValidator) buildRep(openingGame *chesstools.OpeningGame, totalPct float64, gapSkip int, path map[gapVisit]bool) error {
+	if method := openingGame.G.Method(); method == chess.Checkmate || method == chess.Stalemate {
+		return nil
+	}
+	if openingGame.Turn() == rv.opts.color {
+		fen, err := chesstools.NormalizeFEN(openingGame.G.Position().XFENString())
 		if err != nil {
-			return false, err
+			return err
 		}
+		mv := rv.moveMap[fen].move
 		if mv == "" {
-			if gapSkip == 0 && totalPct < 0.999 {
+			if gapSkip == 0 && openingGame.Parent != nil {
 				fmt.Printf("  gap:%v(%v) pct:%v\n", openingGame.G.String(),
 					openingGame.String(), chesstools.PctS2(totalPct))
 			}
-			return false, nil
+			return nil
 		}
-		childGame := chesstools.NewOpeningGame().WithParent(openingGame).WithMove(mv).WithThreshold(openingGame.Threshold).WithTopReplies(true)
-		return rv.buildRep(childGame, color, totalPct, gapSkip, stackDepth+1)
+		// Repetitions can otherwise follow an archived line indefinitely.
+		visit := gapVisit{fen, gapSkip}
+		if path[visit] {
+			return nil
+		}
+		path[visit] = true
+		defer delete(path, visit)
+		childGame := chesstools.NewOpeningGame().WithParent(openingGame).WithMove(mv).WithThreshold(openingGame.Threshold)
+		return rv.buildRep(childGame, totalPct, gapSkip, path)
 	} // else
 
-	pushedOne := false
-	total := openingGame.OpeningResp.Total()
+	openingGame.WithTopReplies(true)
 	for _, mv := range openingGame.OpeningResp.Moves {
-		mvTotal := mv.Total()
-		if chesstools.Pct(mvTotal, total)*totalPct < rv.opts.gapThreshold {
+		childTotalPct, include := openingGame.ReplyProbability(totalPct, mv)
+		if !include {
 			continue
 		}
-		pushedOne = true
 
-		childGame := chesstools.NewOpeningGame().WithParent(openingGame).WithMove(mv.San).WithThreshold(openingGame.Threshold).WithTopReplies(true)
-		var childTotalPct float64
-		var childGapSkip int
-		childGapSkip = gapSkip
+		childGame := chesstools.NewOpeningGame().WithParent(openingGame).WithMove(mv.San).WithThreshold(openingGame.Threshold)
+		childGapSkip := gapSkip
 		if childGapSkip > 0 {
 			childGapSkip--
 			childTotalPct = totalPct
-		} else {
-			childTotalPct = totalPct * chesstools.Pct(mvTotal, total)
 		}
-		_, err := rv.buildRep(childGame, color, childTotalPct, childGapSkip,
-			stackDepth+1)
-		if err != nil {
-			return false, err
+		if err := rv.buildRep(childGame, childTotalPct, childGapSkip, path); err != nil {
+			return err
 		}
 	}
-
-	return pushedOne, nil
+	return nil
 }
 
 func (rv *RepValidator) checkForGaps() error {
-	openingGame := chesstools.NewOpeningGame().WithThreshold(rv.opts.gapThreshold).WithTopReplies(true)
+	openingGame := chesstools.NewOpeningGame().WithThreshold(rv.opts.gapThreshold)
 
-	_, err := rv.buildRep(openingGame, rv.opts.color, 1.0, rv.opts.gapSkip, 0)
-
-	return err
+	return rv.buildRep(openingGame, 1.0, rv.opts.gapSkip, make(map[gapVisit]bool))
 }

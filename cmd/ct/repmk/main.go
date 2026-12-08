@@ -63,7 +63,7 @@ func parseArgs(args []string, opts *RepBldOpts) error {
 	f.StringVar(&opts.inputFile, "input", "", "<existingRep>")
 	f.StringVar(&opts.outputFile, "output", "", "<outputFile>")
 	f.StringVar(&format, "format", "flattened", "<flattened|consolidated>")
-	f.Float64Var(&opts.threshold, "threshold", 0.02, "<thresholdPct>")
+	f.Float64Var(&opts.threshold, "threshold", 0.02, "minimum cumulative opponent-move probability (0.06 for 6%)")
 	f.IntVar(&opts.maxDepth, "maxdepth", 14, "<max depth>")
 	f.BoolVar(&opts.keepExisting, "keepexisting", true, "<true|false>")
 	f.BoolVar(&opts.dark, "dark", false, "<true|false>")
@@ -255,9 +255,8 @@ func buildRep(opts *RepBldOpts,
 
 	emittedAny := false
 	for _, mv := range openingGame.OpeningResp.Moves {
-		mvTotal := mv.Total()
-		childTotalPct := totalPct * chesstools.Pct(mvTotal, respTotal)
-		if childTotalPct < openingGame.Threshold {
+		childTotalPct, include := openingGame.ReplyProbability(totalPct, mv)
+		if !include {
 			continue
 		}
 		needEvals := true
