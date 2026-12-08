@@ -22,6 +22,15 @@ const (
 
 var lastFen = ""
 
+// Explorer decodes replies into the opening model supplied by its caller.
+type Explorer[Response any] struct {
+	UserAgent       string
+	Opponent        string
+	OpponentColor   chess.Color
+	FullRatingRange bool
+	AllSpeeds       bool
+}
+
 func TopReplies[Response any](pos *chess.Position, fullRatingRange, allSpeeds bool,
 	opponent string, opponentColor chess.Color, userAgent string) (*Response, error) {
 
