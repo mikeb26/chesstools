@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	CrosstableURL = "https://lichess.org/api/crosstable"
+	CrosstableURL = BaseURL + "/api/crosstable"
 )
 
 type CrossTableGames struct {

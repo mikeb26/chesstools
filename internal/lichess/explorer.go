@@ -20,13 +20,6 @@ const (
 	PlayerExplorerURL = "https://explorer.lichess.ovh/player"
 )
 
-func bearerToken() string {
-	if tok := strings.TrimSpace(os.Getenv(TokenEnv)); tok != "" {
-		return tok
-	}
-	return ""
-}
-
 var lastFen = ""
 
 func TopReplies[Response any](pos *chess.Position, fullRatingRange, allSpeeds bool,

@@ -13,8 +13,6 @@ import (
 	"time"
 )
 
-const TokenEnv = "LICHESS_TOKEN"
-
 const TeamRequestTimeout = 15 * time.Second
 
 var lichessTeamAPIBaseURL = BaseURL
@@ -65,7 +63,7 @@ func TeamMembers(ctx context.Context, client *http.Client, club, userAgent strin
 		return players, err
 	}
 
-	token := strings.TrimSpace(os.Getenv(TokenEnv))
+	token := bearerToken()
 	if token == "" {
 		return nil, fmt.Errorf("Lichess team members are unavailable: private teams require %s with the team:read scope", TokenEnv)
 	}
