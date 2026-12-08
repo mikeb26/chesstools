@@ -11,7 +11,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/corentings/chess/v2"
 	"github.com/mikeb26/chesstools"
@@ -208,27 +207,27 @@ func buildRep(opts *RepBldOpts,
 	output io.Writer,
 	stackDepth int) (bool, error) {
 
+	if method := openingGame.G.Method(); method == chess.Checkmate || method == chess.Stalemate {
+		dag.addNodesFromGame(openingGame.G, opts.noCloudCache)
+		return true, nil
+	}
 	if openingGame.Turn() == opts.color {
-		var mv string
-		err := io.EOF
-		var childGame *chesstools.OpeningGame
-		for {
-			mv, err = selectMove(openingGame, totalPct, opts.engineSelect, opts)
-			if err != nil {
-				time.Sleep(1 * time.Second)
-				continue
-			}
-
-			if mv == "quit" {
-				dag.addNodesFromGame(openingGame.Parent.G, opts.noCloudCache)
-				return false, fmt.Errorf("told to quit")
-			} else if mv == "endvar" {
-				dag.addNodesFromGame(openingGame.Parent.G, opts.noCloudCache)
-				return false, nil
-			}
-			childGame = chesstools.NewOpeningGame().WithParent(openingGame).WithMove(mv).WithThreshold(openingGame.Threshold).WithTopReplies(true)
-			break
+		mv, err := selectMove(openingGame, totalPct, opts.engineSelect, opts)
+		if err != nil {
+			return false, err
 		}
+		if mv == "quit" || mv == "endvar" {
+			if openingGame.Parent != nil {
+				dag.addNodesFromGame(openingGame.Parent.G, opts.noCloudCache)
+			} else {
+				dag.addNodesFromGame(openingGame.G, opts.noCloudCache)
+			}
+			if mv == "quit" {
+				return false, fmt.Errorf("told to quit")
+			}
+			return false, nil
+		}
+		childGame := chesstools.NewOpeningGame().WithParent(openingGame).WithMove(mv).WithThreshold(openingGame.Threshold).WithTopReplies(true)
 
 		totalPct, err = processOneMove(openingGame.G, "<stdin>", 0,
 			openingGame.G.Position(), 0, mv, totalPct)
@@ -314,7 +313,9 @@ func selectMoveInteractive(openingGame *chesstools.OpeningGame,
 	fmt.Printf("%v", board.Draw2(pos.Turn(), opts.dark))
 	fmt.Printf("\nEnter move: ")
 	selection := ""
-	fmt.Scanf("%s", &selection)
+	if _, err := fmt.Scan(&selection); err != nil {
+		return "", fmt.Errorf("read repertoire move: %w", err)
+	}
 	selection = strings.TrimSpace(selection)
 
 	// users can either enter the move directly or pick a number on the
