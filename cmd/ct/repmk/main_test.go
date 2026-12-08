@@ -10,11 +10,18 @@ import (
 	"github.com/corentings/chess/v2"
 )
 
-func TestRepBldBasic(t *testing.T) {
+func requireLichessExplorerAndStockfish(t *testing.T) {
+	t.Helper()
 	if _, err := exec.LookPath("stockfish"); err != nil {
 		t.Skip("skipping repmk integration test: stockfish is not available")
 	}
+	if os.Getenv("LICHESS_TOKEN") == "" {
+		t.Skip("skipping repmk integration test: LICHESS_TOKEN is not set")
+	}
+}
 
+func TestRepBldBasic(t *testing.T) {
+	requireLichessExplorerAndStockfish(t)
 	tmpConsolidatedFile, err := os.CreateTemp("", "repbldtestc-*")
 	if err != nil {
 		t.Fatalf("Could not open temp file: %v", err)
@@ -82,9 +89,7 @@ func TestRepBldBasic(t *testing.T) {
 }
 
 func TestRepBldAdv(t *testing.T) {
-	if _, err := exec.LookPath("stockfish"); err != nil {
-		t.Skip("skipping repmk integration test: stockfish is not available")
-	}
+	requireLichessExplorerAndStockfish(t)
 
 	fmt.Printf("DEBUG - TestRepBldAdv()\n")
 	tmpFlattenedFile, err := os.CreateTemp("", "repbldtestf2-*")

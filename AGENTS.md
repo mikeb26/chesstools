@@ -84,7 +84,7 @@ Some packages/tests require external services or binaries:
 - `stockfish` on `PATH` is required for `ct eval`, engine-selected `repmk`, Stockfish scoring in `repvld`, and cache upgrade paths.
 - `LICHESS_TOKEN` may be required for Lichess Explorer-backed tests and workflows.
 - Lichess cloud evaluation, Explorer, game export, study export, and crosstable endpoints are live network dependencies and can fail due to network policy, API changes, missing token, or rate limiting.
-- `cmd/ct/repmk` tests skip when Stockfish is missing; some flows also call Lichess Explorer.
+- The Lichess integration tests in `cmd/ct/repmk` skip when Stockfish or `LICHESS_TOKEN` is missing.
 - `cmd/ct/repvld` integration tests skip when Stockfish or `LICHESS_TOKEN` is missing.
 - `cmd/ct/splunk` tests skip when `LICHESS_TOKEN` is missing.
 
