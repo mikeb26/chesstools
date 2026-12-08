@@ -31,9 +31,7 @@ type Explorer[Response any] struct {
 	AllSpeeds       bool
 }
 
-func TopReplies[Response any](pos *chess.Position, fullRatingRange, allSpeeds bool,
-	opponent string, opponentColor chess.Color, userAgent string) (*Response, error) {
-
+func (e Explorer[Response]) Replies(pos *chess.Position) (*Response, error) {
 	fen := pos.XFENString()
 	if fen == lastFen {
 		log.Printf("**WARN** gettopreplies: lastFen==fen (%v)", fen)
@@ -42,14 +40,14 @@ func TopReplies[Response any](pos *chess.Position, fullRatingRange, allSpeeds bo
 	}
 	position := url.QueryEscape(fen)
 	var ratingBuckets string
-	if fullRatingRange {
+	if e.FullRatingRange {
 		ratingBuckets =
 			url.QueryEscape("400,1000,1200,1400,1600,1800,2000,2200,2500")
 	} else {
 		ratingBuckets = url.QueryEscape("2200,2500")
 	}
 	var speeds string
-	if allSpeeds {
+	if e.AllSpeeds {
 		speeds = url.QueryEscape("ultraBullet,bullet,blitz,rapid,classical,correspondence")
 	} else {
 		speeds = url.QueryEscape("blitz,rapid,classical")
@@ -59,15 +57,15 @@ func TopReplies[Response any](pos *chess.Position, fullRatingRange, allSpeeds bo
 	var requestURL *url.URL
 	var err error
 
-	if opponent == "" || opponentColor != pos.Turn() {
+	if e.Opponent == "" || e.OpponentColor != pos.Turn() {
 		queryParams =
 			fmt.Sprintf("?fen=%v&ratings=%v&speeds=%v", position, ratingBuckets,
 				speeds)
 		requestURL, err = url.Parse(ExplorerURL + queryParams)
 	} else {
 		queryParams =
-			fmt.Sprintf("?player=%v&fen=%v&ratings=%v&speeds=%v&color=%v", opponent,
-				position, ratingBuckets, speeds, strings.ToLower(opponentColor.Name()))
+			fmt.Sprintf("?player=%v&fen=%v&ratings=%v&speeds=%v&color=%v", e.Opponent,
+				position, ratingBuckets, speeds, strings.ToLower(e.OpponentColor.Name()))
 		requestURL, err = url.Parse(PlayerExplorerURL + queryParams)
 	}
 	if err != nil {
@@ -85,7 +83,7 @@ func TopReplies[Response any](pos *chess.Position, fullRatingRange, allSpeeds bo
 		}
 
 		req.Header.Set("Accept", "application/json")
-		req.Header.Set("User-Agent", userAgent)
+		req.Header.Set("User-Agent", e.UserAgent)
 		// Opening explorer may require a bearer token now.
 		if tok := bearerToken(); tok != "" {
 			req.Header.Set("Authorization", "Bearer "+tok)

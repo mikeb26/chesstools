@@ -42,6 +42,7 @@ type OpeningGame struct {
 	fromFen         bool
 	opponent        string
 	opponentColor   chess.Color
+	source          OpeningSource
 	haveTopReplies  bool
 }
 
@@ -117,6 +118,7 @@ func (openingGame *OpeningGame) WithParent(parent *OpeningGame) *OpeningGame {
 	openingGame.fromFen = parent.fromFen
 	openingGame.opponent = parent.opponent
 	openingGame.opponentColor = parent.opponentColor
+	openingGame.source = parent.source
 	openingGame.Parent = parent
 
 	return openingGame.withECO()
@@ -172,10 +174,15 @@ func (openingGame *OpeningGame) WithTopReplies(fetchTop bool) *OpeningGame {
 		return openingGame
 	}
 
+	source := openingGame.source
+	if source == nil {
+		source = lichess.Explorer[OpeningResp]{
+			UserAgent: UserAgent, Opponent: openingGame.opponent, OpponentColor: openingGame.opponentColor,
+			FullRatingRange: openingGame.fullRatingRange, AllSpeeds: openingGame.allSpeeds,
+		}
+	}
 	var err error
-	openingGame.OpeningResp, err = lichess.TopReplies[OpeningResp](openingGame.G.Position(),
-		openingGame.fullRatingRange, openingGame.allSpeeds, openingGame.opponent,
-		openingGame.opponentColor, UserAgent)
+	openingGame.OpeningResp, err = source.Replies(openingGame.G.Position())
 	if err != nil {
 		log.Fatalf("Could not fetch top moves err:'%v' fen:'%v' g:'%v'",
 			err, openingGame.G.Position().XFENString(), openingGame.String())
