@@ -4,6 +4,7 @@
 package repmk
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/corentings/chess/v2"
 	"github.com/mikeb26/chesstools"
+	"github.com/mikeb26/chesstools/sites"
 )
 
 type RepBldOpts struct {
@@ -27,6 +29,7 @@ type RepBldOpts struct {
 	keepExisting bool
 	engineSelect bool
 	engineTime   uint
+	site         string
 	opponent     string
 	dark         bool
 	minGames     int
@@ -69,7 +72,8 @@ func parseArgs(args []string, opts *RepBldOpts) error {
 	f.BoolVar(&opts.dark, "dark", false, "<true|false>")
 	f.BoolVar(&opts.engineSelect, "engineselect", false, "<true|false>")
 	f.UintVar(&opts.engineTime, "enginetime", 300, "<engine search time per position>")
-	f.StringVar(&opts.opponent, "opponent", "", "<lichess_username> (opponent to prep for)")
+	f.StringVar(&opts.site, "site", "", "site for opponent replies (lichess.org by default, or chess.com)")
+	f.StringVar(&opts.opponent, "opponent", "", "opponent username or Chess.com member URL")
 	f.IntVar(&opts.minGames, "mingames", DefaultMinGames, "<minimum games to consider from an opening book position>")
 	f.BoolVar(&opts.expandVar, "includevar", true, "include variations in input pgn <true|false>")
 	f.BoolVar(&opts.noCloudCache, "nocloudcache", false, "do not reference lichess APIs for cached evaluations")
@@ -159,8 +163,9 @@ func mainWork(opts *RepBldOpts) {
 		}
 		openingGame.WithGame(chess.NewGame(pgnReader))
 	}
-	if opts.opponent != "" {
-		openingGame.WithOpponent(opts.opponent, opts.color.Other()).WithFullRatingRange(true)
+	if _, err := sites.Use(context.Background(), openingGame, opts.site, opts.opponent, opts.color.Other()); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 	openingGame.WithTopReplies(true).WithEval(openingGame.Turn() == opts.color, opts.noCloudCache)
 
