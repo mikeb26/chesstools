@@ -16,7 +16,7 @@ It is especially useful for players who maintain opening repertoires, analyze re
 - Generate all legal Chess960 starting FENs.
 - Look up ECO codes and opening names from embedded Lichess opening data.
 - Evaluate a FEN or PGN position with Stockfish, with local and Lichess cloud cache support.
-- Build opening repertoires from Lichess Explorer data, existing PGNs, and optional engine-selected moves.
+- Build opening repertoires using Lichess Explorer, with optional opponent preparation from Lichess or Chess.com games.
 - Validate repertoires for transpositional consistency, book gaps, and optional engine recommendations.
 - Filter PGN files by player or position.
 - Search Lichess games to find players who reached specified positions.
@@ -96,8 +96,8 @@ To use the skill from other projects, install `ct` on your `PATH` and copy or sy
 | `ct pgn2fen` | Converts PGN games to final positions or selected position ranges. Supports stdin and variation expansion. |
 | `ct pgnfilt` | Filters PGNs by normalized FEN or by the White player tag. |
 | `ct pgnmk` | Interactively creates PGN files with tags, clocks, results, ECO, and opening names. |
-| `ct repmk` | Builds opening repertoire PGNs using Lichess Explorer data, optional existing repertoire input, and optional engine move selection. |
-| `ct repvld` | Validates repertoire consistency across transpositions and reports gaps; can optionally compare repertoire moves to Stockfish. |
+| `ct repmk` | Builds repertoire PGNs using your move choices, an existing PGN, or Stockfish. Can prepare lines against a specific player. |
+| `ct repvld` | Checks for conflicting repertoire moves and gaps against all players or a named opponent. Can also score moves with Stockfish. |
 | `ct splunk` | Searches Lichess players by FEN/color or Chess.com players by club membership. |
 | `ct upgrade` | Upgrades the installed `ct` binary to the latest GitHub release, or uses Homebrew for Homebrew installs. |
 | `ct version` | Prints the embedded `ct` version. |
@@ -174,11 +174,22 @@ ct repmk --color white --start "1. e4 c5 2. Nf3" --output sicilian-repertoire.pg
 ct repmk --color black --input black-current.pgn --output black-next.pgn --format consolidated
 ```
 
+### Prepare for an opponent
+
+```sh
+ct repmk --color black --site chess.com --opponent foo --threshold 0.06 --output black-prep.pgn
+ct repvld --color black --site chess.com --opponent foo --gapthreshold 0.06 black-prep.pgn
+```
+
+Here foo's Chess.com games as White determine which White moves to cover. After `1.e4`, the menu for Black shows moves from the Lichess population explorer with its usual rating and speed filters. If foo has never played a reply after your chosen move, that branch ends. The 6% cutoff applies to the cumulative probability of the opponent's moves along a line. Gap checking follows your PGN for Black's moves.
+
+Both commands accept a bare username on `lichess.org` by default. Use `--site chess.com` for a Chess.com username, or pass a member URL such as `--opponent www.chess.com/member/foo`. Omitting the opponent uses the Lichess population for both colors. Each Chess.com run indexes the player's moves in completed standard games from the normal starting position, combining positions reached through different move orders.
+
 ## External dependencies and API access
 
 Some commands work fully offline, but analysis and Lichess-backed workflows need extra setup:
 
-- **Stockfish** must be installed as `stockfish` on `PATH` for `ct eval`, engine-selected repertoire building, and Stockfish-backed validation/scoring.
+- **Stockfish** must be installed as `stockfish` on `PATH` for `ct eval`, repertoire building (including cached evaluations), and Stockfish-backed validation.
 - **Lichess APIs** are used by opening explorer, cloud evaluation, crosstable, game export, and study export code. Some Explorer requests require a token:
 
   ```sh
@@ -212,6 +223,20 @@ func main() {
 ```
 
 See the [Go package documentation](https://pkg.go.dev/github.com/mikeb26/chesstools) for exported APIs.
+
+Configure an opponent on an existing opening game with `github.com/mikeb26/chesstools/sites`. The color argument is the opponent's color.
+
+```go
+game := chesstools.NewOpeningGame()
+if _, err := sites.Use(ctx, game, sites.ChessCom, "foo", chess.White); err != nil {
+    return err
+}
+whiteReplies := game.WithTopReplies(true).OpeningResp
+afterE4 := chesstools.NewOpeningGame().WithParent(game).WithMove("e4")
+blackChoices := afterE4.WithTopReplies(true).OpeningResp
+```
+
+Both roles use the `chesstools.OpeningSource` interface. Library callers can supply population statistics with `WithSource` and a player's statistics with `WithOpponentSource(source, color)`. Child positions inherit both.
 
 ## Development
 

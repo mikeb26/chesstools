@@ -16,10 +16,12 @@ The project focuses on PGN/FEN processing, Chess960 start positions, ECO/opening
 - Root package (`*.go`):
   - `960.go`: legal Chess960 starting FEN generation.
   - `pgnReader.go`: PGN file/Lichess URL opening plus FEN normalization.
-  - `openings.go`: embedded ECO/opening lookup and Lichess Explorer access.
+  - `openings.go` handles ECO lookup and chooses the reply source by side to move. `opening_source.go` defines the shared source interface and `opening_stats.go` defines its reply data.
   - `eval.go`: Stockfish/cloud evaluation and local cache management.
   - `crosstable.go`: Lichess crosstable lookup.
   - `init.go`: package initialization.
+- `internal/lichess` implements Lichess Explorer, PGN export, cloud evaluation, crosstable and team requests. Its `search` subpackage implements player lookup.
+- `internal/chesscom` implements public API requests and indexes an opponent's moves from monthly archives. The `sites` package configures the opponent on an existing opening game.
 - `cmd/ct`: CLI entrypoint, versioning, self-upgrade logic, and subcommands.
 - `cmd/ct/960gen`: prints Chess960 start FENs.
 - `cmd/ct/eval`: evaluates FENs or PGN positions; can batch FENs via `--fenfile`.
@@ -27,8 +29,8 @@ The project focuses on PGN/FEN processing, Chess960 start positions, ECO/opening
 - `cmd/ct/pgn2fen`: converts PGN games to FEN positions; supports stdin and variation expansion.
 - `cmd/ct/pgnfilt`: filters PGNs by normalized FEN or White tag.
 - `cmd/ct/pgnmk`: interactive PGN creation with tags, clocks, results, and opening metadata.
-- `cmd/ct/repmk`: repertoire generation from Lichess Explorer data/existing PGNs/optional engine-selected moves.
-- `cmd/ct/repvld`: repertoire validation for transpositions, gaps, and optional engine scoring.
+- `cmd/ct/repmk` builds repertoires using Lichess population moves, optional opponent replies from Lichess or Chess.com, existing PGNs, and optional engine selection.
+- `cmd/ct/repvld` checks transpositions and gaps using the repertoire PGN for your moves and the configured source for opponent replies. Scoring is optional.
 - `cmd/ct/splunk`: site-selected search: Lichess players by FEN/color and Chess.com players by public-club membership.
 - `eco/`: ECO/opening TSV inputs, generation script, and embedded `eco/all_fen.tsv`.
 - `assets/` and `cmd/ct/repmk/tests/`: test fixtures.
@@ -81,10 +83,11 @@ The `Makefile` uses vendoring for build-related targets (`vendor` is generated f
 
 Some packages/tests require external services or binaries:
 
-- `stockfish` on `PATH` is required for `ct eval`, engine-selected `repmk`, Stockfish scoring in `repvld`, and cache upgrade paths.
+- `stockfish` on `PATH` is required for `ct eval`, `repmk` (including cached evaluations), Stockfish scoring in `repvld`, and cache upgrade paths.
 - `LICHESS_TOKEN` may be required for Lichess Explorer-backed tests and workflows.
 - Lichess cloud evaluation, Explorer, game export, study export, and crosstable endpoints are live network dependencies and can fail due to network policy, API changes, missing token, or rate limiting.
 - The Lichess integration tests in `cmd/ct/repmk` skip when Stockfish or `LICHESS_TOKEN` is missing.
+- Tests in `sites` and `cmd/ct/repertoire_test.go` use offline fixtures for both reply sources. The generation test also uses local Stockfish.
 - `cmd/ct/repvld` integration tests skip when Stockfish or `LICHESS_TOKEN` is missing.
 - `cmd/ct/splunk` tests skip when `LICHESS_TOKEN` is missing.
 
@@ -104,6 +107,7 @@ When reporting test results, mention skipped or failed tests caused by missing `
 - `ct pgn2fen` reads PGN from stdin when no PGN files are provided.
 - `ct splunk` requires `--site lichess.org` or `--site chess.com`. `--playerlist` and `--playerlist-file` are mutually exclusive. FEN/color and opponent filtering currently apply to Lichess; Chess.com currently supports filtering a supplied player list by a `--club` slug using 16 concurrent workers.
 - `ct eval` maintains local cache files under the user's config directory by default, typically `~/.config/chesstools/cache` on Linux.
+- For `ct repmk` and `ct repvld`, `--site` controls only the named opponent's moves. Bare usernames default to Lichess. Select Chess.com with `--site chess.com` or a Chess.com member URL in `--opponent`. Everyone's move frequencies always come from Lichess Explorer. Use `--threshold` for generation and `--gapthreshold` for validation.
 - `ct repmk` writes the requested output file after removing any existing file of the same name.
 - `ct upgrade` contacts GitHub releases and, for Homebrew builds, runs Homebrew commands.
 
