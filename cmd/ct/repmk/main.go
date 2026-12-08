@@ -131,15 +131,6 @@ func mainWork(opts *RepBldOpts) {
 		evalCtx.InitEngine()
 	}
 
-	_ = os.Remove(opts.outputFile)
-	outFile, err := os.OpenFile(opts.outputFile, os.O_CREATE|os.O_RDWR, 0644)
-	defer outFile.Close()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Failed to open output '%v': %v\n",
-			opts.outputFile, err)
-		os.Exit(1)
-	}
-
 	if opts.inputFile != "" {
 		inFile, err := chesstools.OpenPgn(opts.inputFile)
 		if err != nil {
@@ -160,8 +151,7 @@ func mainWork(opts *RepBldOpts) {
 	openingGame := chesstools.NewOpeningGame().WithThreshold(opts.threshold)
 	if opts.startMoves != "" {
 		startMovesReader := strings.NewReader(opts.startMoves)
-		var pgnReader func(*chess.Game)
-		pgnReader, err = chess.PGN(startMovesReader)
+		pgnReader, err := chess.PGN(startMovesReader)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Failed to parse %v: %v\n", opts.startMoves,
 				err)
@@ -173,6 +163,15 @@ func mainWork(opts *RepBldOpts) {
 		openingGame.WithOpponent(opts.opponent, opts.color.Other()).WithFullRatingRange(true)
 	}
 	openingGame.WithTopReplies(true).WithEval(openingGame.Turn() == opts.color, opts.noCloudCache)
+
+	_ = os.Remove(opts.outputFile)
+	outFile, err := os.OpenFile(opts.outputFile, os.O_CREATE|os.O_RDWR, 0644)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to open output '%v': %v\n",
+			opts.outputFile, err)
+		os.Exit(1)
+	}
+	defer outFile.Close()
 	_, err = buildRep(opts, openingGame, 1.0, outFile, 0)
 
 	dag.emit(outFile)
