@@ -13,8 +13,6 @@ import (
 
 const BaseURL = "https://api.chess.com/pub"
 
-const maxAttempts = 3
-
 func ValidateUsername(username string) error {
 	if len(username) > 50 {
 		return fmt.Errorf("username %q is longer than 50 characters", username)
@@ -28,34 +26,32 @@ func ValidateUsername(username string) error {
 }
 
 func GetJSON(ctx context.Context, client *http.Client, endpoint, userAgent string, dst any) error {
-	var lastErr error
-	for attempt := 0; attempt < maxAttempts; attempt++ {
-		request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-		if err != nil {
-			return err
-		}
-		request.Header.Set("User-Agent", userAgent)
-		request.Header.Set("Accept", "application/json")
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return err
+	}
+	request.Header.Set("User-Agent", userAgent)
+	request.Header.Set("Accept", "application/json")
 
+	const attempts = 3
+	for attempt := 1; ; attempt++ {
 		response, err := client.Do(request)
-		if err != nil {
-			lastErr = err
-		} else {
+		if err == nil {
 			err = decodeResponse(response, dst)
 			response.Body.Close()
-			if err == nil {
-				return nil
-			}
-			lastErr = err
-			if response.StatusCode < 500 && response.StatusCode != http.StatusTooManyRequests {
+			if err == nil || (response.StatusCode < 500 && response.StatusCode != http.StatusTooManyRequests) {
 				return err
 			}
 		}
-		if attempt < maxAttempts-1 {
-			time.Sleep(time.Duration(attempt+1) * time.Second)
+		if attempt == attempts {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(attempt) * time.Second):
 		}
 	}
-	return lastErr
 }
 
 func decodeResponse(response *http.Response, dst any) error {
