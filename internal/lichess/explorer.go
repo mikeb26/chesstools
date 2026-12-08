@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/corentings/chess/v2"
@@ -20,7 +21,7 @@ const (
 	PlayerExplorerURL = "https://explorer.lichess.ovh/player"
 )
 
-var lastFen = ""
+var lastFen atomic.Pointer[string]
 
 // Explorer decodes replies into the opening model supplied by its caller.
 type Explorer[Response any] struct {
@@ -33,10 +34,8 @@ type Explorer[Response any] struct {
 
 func (e Explorer[Response]) Replies(pos *chess.Position) (*Response, error) {
 	fen := pos.XFENString()
-	if fen == lastFen {
+	if previous := lastFen.Swap(&fen); previous != nil && *previous == fen {
 		log.Printf("**WARN** gettopreplies: lastFen==fen (%v)", fen)
-	} else {
-		lastFen = fen
 	}
 	position := url.QueryEscape(fen)
 	var ratingBuckets string
