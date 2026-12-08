@@ -1,0 +1,141 @@
+package lichess
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"io/ioutil"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/corentings/chess/v2"
+)
+
+const (
+	ExplorerURL       = "https://explorer.lichess.ovh/lichess"
+	PlayerExplorerURL = "https://explorer.lichess.ovh/player"
+)
+
+func bearerToken() string {
+	if tok := strings.TrimSpace(os.Getenv(TokenEnv)); tok != "" {
+		return tok
+	}
+	return ""
+}
+
+var lastFen = ""
+
+func TopReplies[Response any](pos *chess.Position, fullRatingRange, allSpeeds bool,
+	opponent string, opponentColor chess.Color, userAgent string) (*Response, error) {
+
+	fen := pos.XFENString()
+	if fen == lastFen {
+		log.Printf("**WARN** gettopreplies: lastFen==fen (%v)", fen)
+	} else {
+		lastFen = fen
+	}
+	position := url.QueryEscape(fen)
+	var ratingBuckets string
+	if fullRatingRange {
+		ratingBuckets =
+			url.QueryEscape("400,1000,1200,1400,1600,1800,2000,2200,2500")
+	} else {
+		ratingBuckets = url.QueryEscape("2200,2500")
+	}
+	var speeds string
+	if allSpeeds {
+		speeds = url.QueryEscape("ultraBullet,bullet,blitz,rapid,classical,correspondence")
+	} else {
+		speeds = url.QueryEscape("blitz,rapid,classical")
+	}
+
+	var queryParams string
+	var requestURL *url.URL
+	var err error
+
+	if opponent == "" || opponentColor != pos.Turn() {
+		queryParams =
+			fmt.Sprintf("?fen=%v&ratings=%v&speeds=%v", position, ratingBuckets,
+				speeds)
+		requestURL, err = url.Parse(ExplorerURL + queryParams)
+	} else {
+		queryParams =
+			fmt.Sprintf("?player=%v&fen=%v&ratings=%v&speeds=%v&color=%v", opponent,
+				position, ratingBuckets, speeds, strings.ToLower(opponentColor.Name()))
+		requestURL, err = url.Parse(PlayerExplorerURL + queryParams)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("opening: failed to parse url:%w", err)
+	}
+
+	var openingResp Response
+	var resp *http.Response
+	retryCount := 0
+
+	for {
+		req, err := http.NewRequest("GET", requestURL.String(), nil)
+		if err != nil {
+			return nil, fmt.Errorf("opening: failed to create request:%w", err)
+		}
+
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("User-Agent", userAgent)
+		// Opening explorer may require a bearer token now.
+		if tok := bearerToken(); tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
+
+		client := &http.Client{}
+		resp, err = client.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("opening: GET %v failed: %w",
+				requestURL.String(), err)
+		}
+		if resp.StatusCode == 401 || resp.StatusCode == 403 {
+			io.Copy(ioutil.Discard, resp.Body)
+			resp.Body.Close()
+			return nil, fmt.Errorf("opening: GET %v failed: %v (set %v environment variable)",
+				requestURL.String(), resp.Status, TokenEnv)
+		}
+		if resp.StatusCode == 429 {
+			// https://lichess.org/page/api-tips says wait a minute
+			fmt.Fprintf(os.Stderr, "opening: 429 recv; sleeping 1min fen:%v retry:%v...\n",
+				fen, retryCount)
+			retryCount++
+
+			io.Copy(ioutil.Discard, resp.Body)
+			resp.Body.Close()
+			client = nil
+			resp = nil
+			req = nil
+
+			time.Sleep(1 * time.Minute)
+			continue
+		}
+
+		defer resp.Body.Close()
+		break
+	}
+
+	// can't use json.Unmarshal() because results may be newline delimited
+	// JSON
+	decoder := json.NewDecoder(resp.Body)
+	decodedOne := false
+	for decoder.More() { // just use the last result
+		if decodedOne {
+			fmt.Fprintf(os.Stderr, ".")
+		}
+		err := decoder.Decode(&openingResp)
+		if err != nil {
+			return nil, fmt.Errorf("opening: failed to unmarshal json response.\n\turl:%v\n\terr:%w\n\tcode:%v\n",
+				requestURL.String(), err, resp.StatusCode)
+		}
+		decodedOne = true
+	}
+
+	return &openingResp, nil
+}

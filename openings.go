@@ -2,36 +2,20 @@ package chesstools
 
 import (
 	_ "embed"
+	"fmt"
 	"log"
 	"strconv"
-
-	"encoding/json"
-	"fmt"
-	"io"
-	"io/ioutil"
-	"net/http"
-	"net/url"
-	"os"
 	"strings"
-	"time"
 
 	"github.com/corentings/chess/v2"
 	"github.com/mikeb26/chesstools/internal/lichess"
 )
 
 const (
-	LichessDbBaseUrl = "https://explorer.lichess.ovh/lichess"
-	PlayerDbBaseUrl  = "https://explorer.lichess.ovh/player"
-
-	LichessTokenEnv = lichess.TokenEnv
+	LichessDbBaseUrl = lichess.ExplorerURL
+	PlayerDbBaseUrl  = lichess.PlayerExplorerURL
+	LichessTokenEnv  = lichess.TokenEnv
 )
-
-func lichessBearerToken() string {
-	if tok := strings.TrimSpace(os.Getenv(LichessTokenEnv)); tok != "" {
-		return tok
-	}
-	return ""
-}
 
 //go:embed eco/all_fen.tsv
 var openingNamesTsvText string
@@ -189,12 +173,17 @@ func (openingGame *OpeningGame) WithTopReplies(fetchTop bool) *OpeningGame {
 	}
 
 	var err error
-	openingGame.OpeningResp, err = getTopReplies(openingGame.G,
+	openingGame.OpeningResp, err = lichess.TopReplies[OpeningResp](openingGame.G.Position(),
 		openingGame.fullRatingRange, openingGame.allSpeeds, openingGame.opponent,
-		openingGame.opponentColor)
+		openingGame.opponentColor, UserAgent)
 	if err != nil {
 		log.Fatalf("Could not fetch top moves err:'%v' fen:'%v' g:'%v'",
 			err, openingGame.G.Position().XFENString(), openingGame.String())
+	}
+	resp := openingGame.OpeningResp
+	if len(resp.TopGames) == 0 {
+		resp.TopGames = resp.RecentGames
+		resp.RecentGames = make([]GameInfo, 0)
 	}
 	openingGame.haveTopReplies = true
 
@@ -316,128 +305,6 @@ func PctS(numerator int, denominator int) string {
 func PctS2(pctf float64) string {
 	pctInt := int(pctf * 100.0)
 	return fmt.Sprintf("%v%%", pctInt)
-}
-
-var lastFen = ""
-
-func getTopReplies(g *chess.Game, fullRatingRange bool,
-	allSpeeds bool, opponent string, opponentColor chess.Color) (*OpeningResp, error) {
-
-	fen := g.Position().XFENString()
-	if fen == lastFen {
-		log.Printf("**WARN** gettopreplies: lastFen==fen (%v)", fen)
-	} else {
-		lastFen = fen
-	}
-	position := url.QueryEscape(fen)
-	var ratingBuckets string
-	if fullRatingRange {
-		ratingBuckets =
-			url.QueryEscape("400,1000,1200,1400,1600,1800,2000,2200,2500")
-	} else {
-		ratingBuckets = url.QueryEscape("2200,2500")
-	}
-	var speeds string
-	if allSpeeds {
-		speeds = url.QueryEscape("ultraBullet,bullet,blitz,rapid,classical,correspondence")
-	} else {
-		speeds = url.QueryEscape("blitz,rapid,classical")
-	}
-
-	var queryParams string
-	var requestURL *url.URL
-	var err error
-
-	if opponent == "" || opponentColor != g.Position().Turn() {
-		queryParams =
-			fmt.Sprintf("?fen=%v&ratings=%v&speeds=%v", position, ratingBuckets,
-				speeds)
-		requestURL, err = url.Parse(LichessDbBaseUrl + queryParams)
-	} else {
-		queryParams =
-			fmt.Sprintf("?player=%v&fen=%v&ratings=%v&speeds=%v&color=%v", opponent,
-				position, ratingBuckets, speeds, strings.ToLower(opponentColor.Name()))
-		requestURL, err = url.Parse(PlayerDbBaseUrl + queryParams)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("opening: failed to parse url:%w", err)
-	}
-
-	//fmt.Fprintf(os.Stderr, "Getting top replies for %v url:%v....\n", g.Moves(),
-	//	requestURL)
-
-	var openingResp OpeningResp
-	var resp *http.Response
-	retryCount := 0
-
-	for {
-		req, err := http.NewRequest("GET", requestURL.String(), nil)
-		if err != nil {
-			return nil, fmt.Errorf("opening: failed to create request:%w", err)
-		}
-
-		req.Header.Set("Accept", "application/json")
-		req.Header.Set("User-Agent", UserAgent)
-		// Opening explorer may require a bearer token now.
-		if tok := lichessBearerToken(); tok != "" {
-			req.Header.Set("Authorization", "Bearer "+tok)
-		}
-
-		client := &http.Client{}
-		resp, err = client.Do(req)
-		if err != nil {
-			return nil, fmt.Errorf("opening: GET %v failed: %w",
-				requestURL.String(), err)
-		}
-		if resp.StatusCode == 401 || resp.StatusCode == 403 {
-			io.Copy(ioutil.Discard, resp.Body)
-			resp.Body.Close()
-			return nil, fmt.Errorf("opening: GET %v failed: %v (set %v environment variable)",
-				requestURL.String(), resp.Status, LichessTokenEnv)
-		}
-		if resp.StatusCode == 429 {
-			// https://lichess.org/page/api-tips says wait a minute
-			fmt.Fprintf(os.Stderr, "opening: 429 recv; sleeping 1min fen:%v retry:%v...\n",
-				fen, retryCount)
-			retryCount++
-
-			io.Copy(ioutil.Discard, resp.Body)
-			resp.Body.Close()
-			client = nil
-			resp = nil
-			req = nil
-
-			time.Sleep(1 * time.Minute)
-			continue
-		}
-
-		defer resp.Body.Close()
-		break
-	}
-
-	// can't use json.Unmarshal() because results may be newline delimited
-	// JSON
-	decoder := json.NewDecoder(resp.Body)
-	decodedOne := false
-	for decoder.More() { // just use the last result
-		if decodedOne {
-			fmt.Fprintf(os.Stderr, ".")
-		}
-		err := decoder.Decode(&openingResp)
-		if err != nil {
-			return nil, fmt.Errorf("opening: failed to unmarshal json response.\n\turl:%v\n\terr:%w\n\tcode:%v\n",
-				requestURL.String(), err, resp.StatusCode)
-		}
-		decodedOne = true
-	}
-
-	if openingResp.TopGames == nil || len(openingResp.TopGames) == 0 {
-		openingResp.TopGames = openingResp.RecentGames
-		openingResp.RecentGames = make([]GameInfo, 0)
-	}
-
-	return &openingResp, nil
-
 }
 
 func init() {
