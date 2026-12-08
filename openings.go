@@ -169,20 +169,25 @@ func (openingGame *OpeningGame) WithMove(move string) *OpeningGame {
 	return openingGame.withECO()
 }
 
+func (g *OpeningGame) replySource() OpeningSource {
+	if g.source != nil {
+		return g.source
+	}
+	explorer := lichess.Explorer[OpeningResp]{
+		UserAgent: UserAgent, FullRatingRange: g.fullRatingRange, AllSpeeds: g.allSpeeds,
+	}
+	if g.Turn() == g.opponentColor {
+		explorer.Opponent = g.opponent
+	}
+	return explorer
+}
+
 func (openingGame *OpeningGame) WithTopReplies(fetchTop bool) *OpeningGame {
 	if !fetchTop {
 		return openingGame
 	}
-
-	source := openingGame.source
-	if source == nil {
-		source = lichess.Explorer[OpeningResp]{
-			UserAgent: UserAgent, Opponent: openingGame.opponent, OpponentColor: openingGame.opponentColor,
-			FullRatingRange: openingGame.fullRatingRange, AllSpeeds: openingGame.allSpeeds,
-		}
-	}
 	var err error
-	openingGame.OpeningResp, err = source.Replies(openingGame.G.Position())
+	openingGame.OpeningResp, err = openingGame.replySource().Replies(openingGame.G.Position())
 	if err != nil {
 		log.Fatalf("Could not fetch top moves err:'%v' fen:'%v' g:'%v'",
 			err, openingGame.G.Position().XFENString(), openingGame.String())

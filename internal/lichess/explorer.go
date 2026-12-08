@@ -27,7 +27,6 @@ var lastFen atomic.Pointer[string]
 type Explorer[Response any] struct {
 	UserAgent       string
 	Opponent        string
-	OpponentColor   chess.Color
 	FullRatingRange bool
 	AllSpeeds       bool
 }
@@ -56,7 +55,7 @@ func (e Explorer[Response]) Replies(pos *chess.Position) (*Response, error) {
 	var requestURL *url.URL
 	var err error
 
-	if e.Opponent == "" || e.OpponentColor != pos.Turn() {
+	if e.Opponent == "" {
 		queryParams =
 			fmt.Sprintf("?fen=%v&ratings=%v&speeds=%v", position, ratingBuckets,
 				speeds)
@@ -64,7 +63,7 @@ func (e Explorer[Response]) Replies(pos *chess.Position) (*Response, error) {
 	} else {
 		queryParams =
 			fmt.Sprintf("?player=%v&fen=%v&ratings=%v&speeds=%v&color=%v", e.Opponent,
-				position, ratingBuckets, speeds, strings.ToLower(e.OpponentColor.Name()))
+				position, ratingBuckets, speeds, strings.ToLower(pos.Turn().Name()))
 		requestURL, err = url.Parse(PlayerExplorerURL + queryParams)
 	}
 	if err != nil {
