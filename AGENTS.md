@@ -32,6 +32,7 @@ The project focuses on PGN/FEN processing, Chess960 start positions, ECO/opening
 - `cmd/ct/splunk`: site-selected search: Lichess players by FEN/color and Chess.com players by public-club membership.
 - `eco/`: ECO/opening TSV inputs, generation script, and embedded `eco/all_fen.tsv`.
 - `assets/` and `cmd/ct/repmk/tests/`: test fixtures.
+- `.agents/skills/chesstools/SKILL.md` guides agents using the CLI and Go library for chess tasks.
 
 Historical standalone command paths such as `cmd/pgn2fen` are no longer current; commands now live under `cmd/ct/<subcommand>` and are invoked through `ct <subcommand>`.
 

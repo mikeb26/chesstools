@@ -80,6 +80,12 @@ ct repmk --color white --output white-repertoire.pgn
 
 Use `ct help <command>` or `ct <command> --help` for command-specific options.
 
+## Agent skill
+
+In this checkout, try asking Codex “Use `$chesstools` to extract every position in `assets/test1.pgn`, including variations.”
+
+To use the skill from other projects, install `ct` on your `PATH` and copy or symlink the `.agents/skills/chesstools` directory into `~/.agents/skills/`. [Skill instructions](.agents/skills/chesstools/SKILL.md)
+
 ## Commands
 
 | Command | What it does |
