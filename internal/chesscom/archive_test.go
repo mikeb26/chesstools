@@ -23,7 +23,7 @@ func TestChessComPositionCounts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := book.addGame(game, start); err != nil {
+		if err := book.addGame(game, start, chess.White); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -32,6 +32,10 @@ func TestChessComPositionCounts(t *testing.T) {
 	if root.Total() != 3 || root.WhiteWins != 1 || root.Draws != 1 || root.BlackWins != 1 ||
 		len(root.Moves) != 2 || root.Moves[0].San != "Nf3" || root.Moves[0].Total() != 2 {
 		t.Fatalf("unexpected starting position counts: %+v", root)
+	}
+	black := chesstools.NewOpeningGame().WithParent(opening).WithMove("Nf3").WithTopReplies(true)
+	if black.OpeningResp.Total() != 0 {
+		t.Fatalf("White's archive included Black's replies: %+v", black.OpeningResp)
 	}
 	for _, line := range []string{"Nf3 d5 d4 Nf6", "d4 d5 Nf3 Nf6"} {
 		node := opening

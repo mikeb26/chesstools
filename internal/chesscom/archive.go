@@ -53,7 +53,7 @@ type archivedGame struct {
 	White, Black struct{ Username string }
 }
 
-// OpenArchive indexes completed standard games played by opponent in color.
+// OpenArchive indexes the opponent's moves as color in completed standard games.
 func OpenArchive(ctx context.Context, opponent string, color chess.Color) (chesstools.OpeningSource, error) {
 	username, err := archiveUsername(opponent)
 	if err != nil {
@@ -102,7 +102,7 @@ func OpenArchive(ctx context.Context, opponent string, color chess.Color) (chess
 			if err != nil {
 				return nil, fmt.Errorf("parse Chess.com game %s in %s: %w", entry.URL, month, err)
 			}
-			if err := book.addGame(game, start); err != nil {
+			if err := book.addGame(game, start, color); err != nil {
 				return nil, fmt.Errorf("index Chess.com game %s: %w", entry.URL, err)
 			}
 		}
@@ -113,7 +113,7 @@ func OpenArchive(ctx context.Context, opponent string, color chess.Color) (chess
 	return book, nil
 }
 
-func (book archiveBook) addGame(game *chess.Game, start string) error {
+func (book archiveBook) addGame(game *chess.Game, start string, color chess.Color) error {
 	// Chess.com records agreed draws in the Result tag even when the
 	// movetext parser leaves the outcome undecided.
 	outcome := chess.Outcome(game.GetTagPair("Result"))
@@ -131,6 +131,9 @@ func (book archiveBook) addGame(game *chess.Game, start string) error {
 	seen := make(map[string]bool)
 	for i, move := range game.Moves() {
 		pos := positions[i]
+		if pos.Turn() != color {
+			continue
+		}
 		key, err := chesstools.NormalizeFEN(pos.XFENString())
 		if err != nil {
 			return err

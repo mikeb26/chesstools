@@ -38,7 +38,7 @@ func (e Explorer[Response]) Replies(pos *chess.Position) (*Response, error) {
 	}
 	position := url.QueryEscape(fen)
 	var ratingBuckets string
-	if e.FullRatingRange {
+	if e.FullRatingRange || e.Opponent != "" {
 		ratingBuckets =
 			url.QueryEscape("400,1000,1200,1400,1600,1800,2000,2200,2500")
 	} else {

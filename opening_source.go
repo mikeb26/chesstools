@@ -8,9 +8,18 @@ type OpeningSource interface {
 	Replies(*chess.Position) (*OpeningResp, error)
 }
 
-// WithSource uses source for this game and its children. A nil source selects
-// the default explorer configured by WithOpponent, WithAllSpeeds and WithFullRatingRange.
+// WithSource sets the source for everyone's replies in this game and its children.
+// A nil source uses Lichess Explorer.
 func (g *OpeningGame) WithSource(source OpeningSource) *OpeningGame {
-	g.source = source
+	g.populationSource = source
+	return g
+}
+
+// WithOpponentSource uses source when color is to move, including in child
+// positions. A nil source clears the opponent selection.
+func (g *OpeningGame) WithOpponentSource(source OpeningSource, color chess.Color) *OpeningGame {
+	g.opponent = ""
+	g.opponentColor = color
+	g.opponentSource = source
 	return g
 }

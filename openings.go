@@ -42,8 +42,10 @@ type OpeningGame struct {
 	fromFen         bool
 	opponent        string
 	opponentColor   chess.Color
-	source          OpeningSource
 	haveTopReplies  bool
+
+	populationSource OpeningSource
+	opponentSource   OpeningSource
 }
 
 func (openingGame *OpeningGame) String() string {
@@ -82,9 +84,10 @@ func (openingGame *OpeningGame) WithThreshold(threshold float64) *OpeningGame {
 	return openingGame
 }
 
+// WithOpponent uses the Lichess player's replies when colorIn is to move.
 func (openingGame *OpeningGame) WithOpponent(playerIn string, colorIn chess.Color) *OpeningGame {
+	openingGame.WithOpponentSource(nil, colorIn)
 	openingGame.opponent = playerIn
-	openingGame.opponentColor = colorIn
 
 	return openingGame
 }
@@ -118,7 +121,8 @@ func (openingGame *OpeningGame) WithParent(parent *OpeningGame) *OpeningGame {
 	openingGame.fromFen = parent.fromFen
 	openingGame.opponent = parent.opponent
 	openingGame.opponentColor = parent.opponentColor
-	openingGame.source = parent.source
+	openingGame.populationSource = parent.populationSource
+	openingGame.opponentSource = parent.opponentSource
 	openingGame.Parent = parent
 
 	return openingGame.withECO()
@@ -170,16 +174,19 @@ func (openingGame *OpeningGame) WithMove(move string) *OpeningGame {
 }
 
 func (g *OpeningGame) replySource() OpeningSource {
-	if g.source != nil {
-		return g.source
+	source := g.populationSource
+	var opponent string
+	if g.Turn() == g.opponentColor && (g.opponent != "" || g.opponentSource != nil) {
+		source = g.opponentSource
+		opponent = g.opponent
 	}
-	explorer := lichess.Explorer[OpeningResp]{
-		UserAgent: UserAgent, FullRatingRange: g.fullRatingRange, AllSpeeds: g.allSpeeds,
+	if source != nil {
+		return source
 	}
-	if g.Turn() == g.opponentColor {
-		explorer.Opponent = g.opponent
+	return lichess.Explorer[OpeningResp]{
+		UserAgent: UserAgent, Opponent: opponent,
+		FullRatingRange: g.fullRatingRange, AllSpeeds: g.allSpeeds,
 	}
-	return explorer
 }
 
 func (openingGame *OpeningGame) WithTopReplies(fetchTop bool) *OpeningGame {
