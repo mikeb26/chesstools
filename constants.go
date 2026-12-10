@@ -4,4 +4,4 @@
  */
 package chesstools
 
-const UserAgent = "chesstools/0.11.0 (+https://github.com/mikeb26/chesstools)"
+const UserAgent = "chesstools/0.12.1 (+https://github.com/mikeb26/chesstools)"
