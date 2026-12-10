@@ -8,6 +8,7 @@ import (
 	"sort"
 
 	gen960 "github.com/mikeb26/chesstools/cmd/ct/960gen"
+	"github.com/mikeb26/chesstools/cmd/ct/config"
 	"github.com/mikeb26/chesstools/cmd/ct/eval"
 	"github.com/mikeb26/chesstools/cmd/ct/fencat"
 	"github.com/mikeb26/chesstools/cmd/ct/pgn2fen"
@@ -26,6 +27,7 @@ type command struct {
 
 var commands = []command{
 	{name: "960gen", description: "print Chess960 start FENs", run: gen960.Main},
+	{name: "config", description: "set up the evaluation cache", run: config.Main},
 	{name: "eval", description: "evaluate a FEN or PGN position", run: eval.Main},
 	{name: "splunk", description: "find players who have had positions", run: splunk.Main},
 	{name: "fencat", description: "render FENs as ASCII boards", run: fencat.Main},

@@ -24,6 +24,7 @@ The project focuses on PGN/FEN processing, Chess960 start positions, ECO/opening
 - `internal/chesscom` implements public API requests and indexes an opponent's moves from monthly archives. The `sites` package configures the opponent on an existing opening game.
 - `cmd/ct`: CLI entrypoint, versioning, self-upgrade logic, and subcommands.
 - `cmd/ct/960gen`: prints Chess960 start FENs.
+- `cmd/ct/config` sets up the evaluation cache in the user's configuration directory.
 - `cmd/ct/eval`: evaluates FENs or PGN positions; can batch FENs via `--fenfile`.
 - `cmd/ct/fencat`: renders FENs as ASCII boards.
 - `cmd/ct/pgn2fen`: converts PGN games to FEN positions; supports stdin and variation expansion.
@@ -98,7 +99,7 @@ When reporting test results, mention skipped or failed tests caused by missing `
 - The only supported binary is `ct`.
 - Top-level usage: `ct <command> [args]`.
 - Help: `ct --help`, `ct help <command>`, or `ct <command> --help`.
-- Current commands: `960gen`, `eval`, `fencat`, `pgn2fen`, `pgnfilt`, `pgnmk`, `repmk`, `repvld`, `splunk`, `upgrade`, and `version`.
+- Current commands: `960gen`, `config`, `eval`, `fencat`, `pgn2fen`, `pgnfilt`, `pgnmk`, `repmk`, `repvld`, `splunk`, `upgrade`, and `version`.
 - `ct eval` requires exactly one input mode unless `--upgrade` is used:
   - `--fen <FEN>`
   - `--fenfile <file|- for stdin>`
