@@ -24,6 +24,7 @@ import (
 
 	"github.com/corentings/chess/v2"
 	"github.com/corentings/chess/v2/uci"
+	"github.com/mikeb26/chesstools/internal/config"
 	"github.com/mikeb26/chesstools/internal/lichess"
 )
 
@@ -38,8 +39,6 @@ const (
 	UnknownEngVer            = 0.0
 	FileNamePrefix           = "fen."
 )
-
-var userConfigDir = os.UserConfigDir
 
 var ErrCacheMiss = errors.New("cache miss")
 var ErrCacheStale = errors.New("cache stale")
@@ -568,12 +567,11 @@ func cacheFileName2Fen(fileName string) string {
 }
 
 func defaultCacheFileDir() string {
-	configDir, err := userConfigDir()
-	if err != nil || configDir == "" {
+	dir, err := config.CacheDir()
+	if err != nil {
 		return "cache"
 	}
-
-	return filepath.Join(configDir, "chesstools", "cache")
+	return dir
 }
 
 func (evalCtx *EvalCtx) fen2CacheFilePath(cacheFileName string) string {
