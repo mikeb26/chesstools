@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/corentings/chess/v2"
+	"github.com/mikeb26/chesstools/internal/config"
 )
 
 func TestNewRepValidator(t *testing.T) {
@@ -40,8 +41,10 @@ func TestLoad(t *testing.T) {
 	if _, err := exec.LookPath("stockfish"); err != nil {
 		t.Skip("skipping repvld integration test: stockfish is not available")
 	}
-	if _, ok := os.LookupEnv("LICHESS_TOKEN"); !ok {
-		t.Skip("skipping repvld integration test: LICHESS_TOKEN is not set")
+	if token, err := config.LichessToken(); err != nil {
+		t.Fatal(err)
+	} else if token == "" {
+		t.Skip("skipping repvld integration test: no Lichess API token configured")
 	}
 
 	opts := RepValidatorOpts{

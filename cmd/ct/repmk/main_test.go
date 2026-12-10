@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/corentings/chess/v2"
+	"github.com/mikeb26/chesstools/internal/config"
 )
 
 func requireLichessExplorerAndStockfish(t *testing.T) {
@@ -15,8 +16,10 @@ func requireLichessExplorerAndStockfish(t *testing.T) {
 	if _, err := exec.LookPath("stockfish"); err != nil {
 		t.Skip("skipping repmk integration test: stockfish is not available")
 	}
-	if os.Getenv("LICHESS_TOKEN") == "" {
-		t.Skip("skipping repmk integration test: LICHESS_TOKEN is not set")
+	if token, err := config.LichessToken(); err != nil {
+		t.Fatal(err)
+	} else if token == "" {
+		t.Skip("skipping repmk integration test: no Lichess API token configured")
 	}
 }
 

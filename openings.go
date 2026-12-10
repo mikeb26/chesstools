@@ -14,7 +14,11 @@ import (
 const (
 	LichessDbBaseUrl = lichess.ExplorerURL
 	PlayerDbBaseUrl  = lichess.PlayerExplorerURL
-	LichessTokenEnv  = lichess.TokenEnv
+
+	// LichessTokenEnv names the environment variable used by earlier releases.
+	//
+	// Deprecated: Use "ct config" to set the Lichess API token.
+	LichessTokenEnv = "LICHESS_TOKEN"
 )
 
 //go:embed eco/all_fen.tsv

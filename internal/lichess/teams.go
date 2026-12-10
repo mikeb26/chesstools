@@ -11,6 +11,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/mikeb26/chesstools/internal/config"
 )
 
 const TeamRequestTimeout = 15 * time.Second
@@ -63,9 +65,12 @@ func TeamMembers(ctx context.Context, client *http.Client, club, userAgent strin
 		return players, err
 	}
 
-	token := bearerToken()
+	token, err := config.LichessToken()
+	if err != nil {
+		return nil, fmt.Errorf("read Lichess API token: %w", err)
+	}
 	if token == "" {
-		return nil, fmt.Errorf("Lichess team members are unavailable: private teams require %s with the team:read scope", TokenEnv)
+		return nil, errors.New("Lichess team members are unavailable: run 'ct config' with a token that has the team:read scope")
 	}
 
 	players, _, err = getLichessTeamMembersRequest(ctx, client, club, token, userAgent)
@@ -115,7 +120,7 @@ func getLichessTeamMembersRequest(ctx context.Context, client *http.Client, club
 			if token == "" {
 				return nil, true, nil
 			}
-			return nil, false, fmt.Errorf("Lichess team members are unavailable: %s (verify that %s is valid and has the team:read scope)", response.Status, TokenEnv)
+			return nil, false, fmt.Errorf("Lichess team members are unavailable: %s (run 'ct config' with a valid token that has the team:read scope)", response.Status)
 		}
 		return nil, false, fmt.Errorf("Lichess team-members API returned %s: %s", response.Status, strings.TrimSpace(string(body)))
 	}

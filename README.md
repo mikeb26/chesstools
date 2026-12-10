@@ -53,6 +53,12 @@ cd chesstools
 make
 ```
 
+## Configuration
+
+Run `ct config` to create the evaluation cache and set up Lichess access. Follow the link in the prompt to create a token, or paste the token you previously used with `LICHESS_TOKEN`. The terminal hides your input. Run `ct config` again to replace the token. Pressing Enter skips token setup and preserves any saved token.
+
+On Linux, the cache defaults to `~/.config/chesstools/cache` and the token is saved in `~/.config/chesstools/.lichess_api_token` with permissions `0400` (owner read-only). Both paths honor `XDG_CONFIG_HOME`.
+
 ## Quick start
 
 ```sh
@@ -157,7 +163,7 @@ ct splunk --site lichess.org --fencolorlist "<fen>:black" --playerlist-file play
 ct splunk --site chess.com --club example-club --playerlist-file players.txt
 ```
 
-`--playerlist` and `--playerlist-file` are mutually exclusive. `--fencolorlist` and `--opponent` currently apply only to Lichess; `--club` currently applies only to Chess.com.
+`--playerlist` and `--playerlist-file` are mutually exclusive. `--fencolorlist` and `--opponent` apply only to Lichess. For a private Lichess team's member list, use `--club` and configure a token with the `team:read` scope.
 
 ### Work with repertoires
 
@@ -191,12 +197,7 @@ Both commands accept a bare username on `lichess.org` by default. Use `--site ch
 Some commands work fully offline, but analysis and Lichess-backed workflows need extra setup:
 
 - **Stockfish** must be installed as `stockfish` on `PATH` for `ct eval`, repertoire building (including cached evaluations), and Stockfish-backed validation.
-- **Lichess APIs** are used by opening explorer, cloud evaluation, crosstable, game export, and study export code. Some Explorer requests require a token:
-
-  ```sh
-  export LICHESS_TOKEN=<your-lichess-token>
-  ```
-
+- **Lichess APIs** provide opening explorer, team membership, cloud evaluation, crosstable, game export, and study export data. Opening Explorer and private team lookups use the token saved by `ct config`.
 - Lichess rate limits are respected by waiting and retrying after HTTP 429 responses.
 
 ## Library usage
@@ -242,7 +243,7 @@ Both roles use the `chesstools.OpeningSource` interface. Library callers can sup
 ## Development
 
 ```sh
-# Run all tests. Some integration tests skip unless Stockfish/LICHESS_TOKEN are available.
+# Run all tests. Some integration tests require Stockfish or a configured Lichess token.
 go test ./...
 
 # Run a narrower set of fast/package tests

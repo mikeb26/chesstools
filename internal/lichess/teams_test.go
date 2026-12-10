@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/mikeb26/chesstools/internal/config"
 )
 
 func TestNormalizeLichessClub(t *testing.T) {
@@ -44,7 +46,10 @@ func TestGetLichessTeamMembers(t *testing.T) {
 }
 
 func TestGetLichessTeamMembersDoesNotSendTokenToPublicTeam(t *testing.T) {
-	t.Setenv("LICHESS_TOKEN", "expired-token")
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	if err := config.SaveLichessToken("expired-token"); err != nil {
+		t.Fatal(err)
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		if got := request.Header.Get("Authorization"); got != "" {
 			t.Fatalf("Authorization = %q, want no authorization for public team", got)
@@ -67,7 +72,10 @@ func TestGetLichessTeamMembersDoesNotSendTokenToPublicTeam(t *testing.T) {
 }
 
 func TestGetLichessTeamMembersUsesTokenForPrivateTeam(t *testing.T) {
-	t.Setenv("LICHESS_TOKEN", "valid-token")
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	if err := config.SaveLichessToken("valid-token"); err != nil {
+		t.Fatal(err)
+	}
 	requestCount := 0
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		requestCount++

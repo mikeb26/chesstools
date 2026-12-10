@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/corentings/chess/v2"
+	"github.com/mikeb26/chesstools/internal/config"
 )
 
 const (
@@ -69,6 +70,10 @@ func (e Explorer[Response]) Replies(pos *chess.Position) (*Response, error) {
 	if err != nil {
 		return nil, fmt.Errorf("opening: failed to parse url:%w", err)
 	}
+	token, err := config.LichessToken()
+	if err != nil {
+		return nil, fmt.Errorf("read Lichess API token: %w", err)
+	}
 
 	var openingResp Response
 	var resp *http.Response
@@ -82,9 +87,8 @@ func (e Explorer[Response]) Replies(pos *chess.Position) (*Response, error) {
 
 		req.Header.Set("Accept", "application/json")
 		req.Header.Set("User-Agent", e.UserAgent)
-		// Opening explorer may require a bearer token now.
-		if tok := bearerToken(); tok != "" {
-			req.Header.Set("Authorization", "Bearer "+tok)
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
 		}
 
 		client := &http.Client{}
@@ -96,8 +100,8 @@ func (e Explorer[Response]) Replies(pos *chess.Position) (*Response, error) {
 		if resp.StatusCode == 401 || resp.StatusCode == 403 {
 			io.Copy(ioutil.Discard, resp.Body)
 			resp.Body.Close()
-			return nil, fmt.Errorf("opening: GET %v failed: %v (set %v environment variable)",
-				requestURL.String(), resp.Status, TokenEnv)
+			return nil, fmt.Errorf("opening: GET %v failed: %v (run 'ct config' to set a valid Lichess API token)",
+				requestURL.String(), resp.Status)
 		}
 		if resp.StatusCode == 429 {
 			// https://lichess.org/page/api-tips says wait a minute

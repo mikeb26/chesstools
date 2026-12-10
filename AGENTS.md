@@ -45,7 +45,7 @@ Historical standalone command paths such as `cmd/pgn2fen` are no longer current;
 - Keep `go.mod` and `go.sum` consistent.
 - The primary Go dependency is `github.com/corentings/chess/v2`.
 - Stockfish is an external binary dependency for engine evaluation paths and must be available as `stockfish` on `PATH` when those paths are used.
-- Some Lichess Explorer requests require `LICHESS_TOKEN` in the environment. Do not commit tokens or other secrets.
+- Some Lichess Explorer requests require an API token. Run `ct config` to save it. Do not commit tokens or other secrets.
 
 ## Development guidelines
 
@@ -85,14 +85,12 @@ The `Makefile` uses vendoring for build-related targets (`vendor` is generated f
 Some packages/tests require external services or binaries:
 
 - `stockfish` on `PATH` is required for `ct eval`, `repmk` (including cached evaluations), Stockfish scoring in `repvld`, and cache upgrade paths.
-- `LICHESS_TOKEN` may be required for Lichess Explorer-backed tests and workflows.
 - Lichess cloud evaluation, Explorer, game export, study export, and crosstable endpoints are live network dependencies and can fail due to network policy, API changes, missing token, or rate limiting.
-- The Lichess integration tests in `cmd/ct/repmk` skip when Stockfish or `LICHESS_TOKEN` is missing.
+- The Lichess integration tests in `cmd/ct/repmk` and `cmd/ct/repvld` skip when Stockfish or the configured API token is missing.
 - Tests in `sites` and `cmd/ct/repertoire_test.go` use offline fixtures for both reply sources. The generation test also uses local Stockfish.
-- `cmd/ct/repvld` integration tests skip when Stockfish or `LICHESS_TOKEN` is missing.
-- `cmd/ct/splunk` tests skip when `LICHESS_TOKEN` is missing.
+- The live Lichess test in `cmd/ct/splunk` skips when the configured token is missing.
 
-When reporting test results, mention skipped or failed tests caused by missing `stockfish`, missing `LICHESS_TOKEN`, live network/API responses, proxy policy, or stale vendoring.
+When reporting test results, mention skipped or failed tests caused by missing `stockfish`, a missing configured Lichess token, live network/API responses, proxy policy, or stale vendoring.
 
 ## CLI notes
 
@@ -107,7 +105,7 @@ When reporting test results, mention skipped or failed tests caused by missing `
 - Commands that accept PGN inputs generally use `chesstools.OpenPgn`, so they may accept local files or Lichess game/study URLs.
 - `ct pgn2fen` reads PGN from stdin when no PGN files are provided.
 - `ct splunk` requires `--site lichess.org` or `--site chess.com`. `--playerlist` and `--playerlist-file` are mutually exclusive. FEN/color and opponent filtering currently apply to Lichess; Chess.com currently supports filtering a supplied player list by a `--club` slug using 16 concurrent workers.
-- `ct eval` maintains local cache files under the user's config directory by default, typically `~/.config/chesstools/cache` on Linux.
+- `ct config` sets up `~/.config/chesstools/cache` for evaluations and saves an optional Lichess token in `~/.config/chesstools/.lichess_api_token` with mode `0400`. Both paths honor `XDG_CONFIG_HOME` on Linux. Blank input preserves any existing token.
 - For `ct repmk` and `ct repvld`, `--site` controls only the named opponent's moves. Bare usernames default to Lichess. Select Chess.com with `--site chess.com` or a Chess.com member URL in `--opponent`. Everyone's move frequencies always come from Lichess Explorer. Use `--threshold` for generation and `--gapthreshold` for validation.
 - `ct repmk` writes the requested output file after removing any existing file of the same name.
 - `ct upgrade` contacts GitHub releases and, for Homebrew builds, runs Homebrew commands.

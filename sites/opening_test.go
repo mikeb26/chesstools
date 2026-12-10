@@ -8,6 +8,7 @@ import (
 
 	"github.com/corentings/chess/v2"
 	"github.com/mikeb26/chesstools"
+	"github.com/mikeb26/chesstools/internal/config"
 	"github.com/mikeb26/chesstools/sites"
 )
 
@@ -22,7 +23,10 @@ func (f fixedReplies) Replies(*chess.Position) (*chesstools.OpeningResp, error) 
 }
 
 func TestDefaultAndExplicitLichess(t *testing.T) {
-	t.Setenv("LICHESS_TOKEN", "test-token")
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	if err := config.SaveLichessToken("test-token"); err != nil {
+		t.Fatal(err)
+	}
 	original := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = original })
 	var paths []string
@@ -71,6 +75,7 @@ func TestDefaultAndExplicitLichess(t *testing.T) {
 }
 
 func TestChessComOpponentAndLichessPopulation(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	const month = "https://api.chess.com/pub/player/tester/games/2025/01"
 	const games = `{"games":[
 		{"white":{"username":"Tester"},"black":{"username":"Other"},"rules":"chess","pgn":"[Result \"1-0\"]\n\n1. e4 e5 2. Nf3 1-0"},

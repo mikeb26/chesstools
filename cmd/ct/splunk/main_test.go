@@ -1,9 +1,10 @@
 package splunk
 
 import (
-	"os"
 	"strings"
 	"testing"
+
+	"github.com/mikeb26/chesstools/internal/config"
 )
 
 func TestParseArgs(t *testing.T) {
@@ -96,8 +97,10 @@ func TestNormalizeChessComClubSlug(t *testing.T) {
 }
 
 func TestCtSplunk(t *testing.T) {
-	if _, ok := os.LookupEnv("LICHESS_TOKEN"); !ok {
-		t.Skip("skipping ctsplunk integration test: LICHESS_TOKEN is not set")
+	if token, err := config.LichessToken(); err != nil {
+		t.Fatal(err)
+	} else if token == "" {
+		t.Skip("skipping ctsplunk integration test: no Lichess API token configured")
 	}
 
 	opts := SplunkOpts{
