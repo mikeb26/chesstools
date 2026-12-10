@@ -24,7 +24,7 @@ The project focuses on PGN/FEN processing, Chess960 start positions, ECO/opening
 - `internal/chesscom` implements public API requests and indexes an opponent's moves from monthly archives. The `sites` package configures the opponent on an existing opening game.
 - `cmd/ct`: CLI entrypoint, versioning, self-upgrade logic, and subcommands.
 - `cmd/ct/960gen`: prints Chess960 start FENs.
-- `cmd/ct/config` sets up the evaluation cache in the user's configuration directory.
+- `cmd/ct/config` sets up the evaluation cache and saves a Lichess API token in the user's configuration directory. `internal/config` manages these paths and token storage.
 - `cmd/ct/eval`: evaluates FENs or PGN positions; can batch FENs via `--fenfile`.
 - `cmd/ct/fencat`: renders FENs as ASCII boards.
 - `cmd/ct/pgn2fen`: converts PGN games to FEN positions; supports stdin and variation expansion.

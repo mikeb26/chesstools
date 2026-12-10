@@ -91,7 +91,7 @@ To use the skill from other projects, install `ct` on your `PATH` and copy or sy
 | Command | What it does |
 | --- | --- |
 | `ct 960gen` | Prints legal Chess960 starting FENs, one per line. |
-| `ct config` | Creates the evaluation cache directory. |
+| `ct config` | Creates the evaluation cache directory and prompts for a Lichess API access token. |
 | `ct eval` | Evaluates a FEN, a PGN position, or a file/stdin list of FENs with Stockfish/cache support. |
 | `ct fencat` | Renders one or more FENs as ASCII boards. |
 | `ct pgn2fen` | Converts PGN games to final positions or selected position ranges. Supports stdin and variation expansion. |
